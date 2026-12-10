@@ -4,12 +4,15 @@
 //  - Telefon + parol bilan kirish
 //  - Google orqali kirish
 //  - "Parolni unutdingizmi?" -> SMS kod -> yangi parol
+//  - Profil: nik nom, ism, avatar rangi, parolni o'zgartirish
 // Parollar brauzerda saqlanmaydi, Supabase serverida xavfsiz (hash) holda turadi.
+// Matnlar js/i18n.js ichida (uz / ru / en).
 // ============================================================
 (function () {
     "use strict";
 
     const $ = (id) => document.getElementById(id);
+    const t = (key, params) => window.I18n.t(key, params);
     const cfg = window.APP_CONFIG || {};
     const configured =
         Boolean(cfg.SUPABASE_URL && cfg.SUPABASE_ANON_KEY) &&
@@ -24,43 +27,32 @@
             : null;
 
     const RESEND_SECONDS = 60; // Supabase bir xil raqamga 60 soniyada bir marta kod yuboradi
+    const AVATAR_COLORS = ["#8b7cf6", "#7aa2ff", "#5fc8f2", "#c0a2ff", "#6f8ff0", "#f472b6", "#4ade80", "#fbbf24"];
 
     let currentUser = null;
     let resetting = false; // parolni tiklash jarayonida kirish hodisalari e'tiborga olinmaydi
     let pending = null;    // { phone, flow: "signup" | "reset", verified: boolean }
     let resendTimer = null;
     let busy = false;
+    let currentPanel = "login";
+    let noticeState = null; // { key, params, type } yoki { text, type }
 
     // ---------- Panellar ----------
     const PANELS = {
-        login: {
-            form: "login-form", tabs: true, focus: "login-phone",
-            title: "Hisobga kirish",
-            sub: "Telefon raqam va parolingiz bilan kiring."
-        },
-        register: {
-            form: "register-form", tabs: true, focus: "reg-first",
-            title: "Yangi hisob yaratish",
-            sub: "Ma'lumotlaringizni kiriting. Telefon raqamingizga SMS kod yuboriladi."
-        },
-        verify: {
-            form: "verify-form", tabs: false, focus: "verify-code",
-            title: "Telefonni tasdiqlash",
-            sub: "Raqam sizniki ekanini SMS kod bilan tasdiqlaymiz."
-        },
-        forgot: {
-            form: "forgot-form", tabs: false, focus: "forgot-phone",
-            title: "Parolni tiklash",
-            sub: "Ro'yxatdan o'tgan telefon raqamingizni yozing, SMS kod yuboramiz."
-        },
-        reset: {
-            form: "reset-form", tabs: false, focus: "reset-code",
-            title: "Yangi parol o'rnatish",
-            sub: "SMS kodni kiriting va yangi parol o'ylab toping."
-        }
+        login: { form: "login-form", tabs: true, focus: "login-phone" },
+        register: { form: "register-form", tabs: true, focus: "reg-first" },
+        verify: { form: "verify-form", tabs: false, focus: "verify-code" },
+        forgot: { form: "forgot-form", tabs: false, focus: "forgot-phone" },
+        reset: { form: "reset-form", tabs: false, focus: "reset-code" }
     };
 
+    function paintPanelTexts(name) {
+        $("auth-title").textContent = t(`auth.title.${name}`);
+        $("auth-sub").textContent = t(`auth.sub.${name}`);
+    }
+
     function showPanel(name, keepNotice) {
+        currentPanel = name;
         Object.keys(PANELS).forEach((key) => {
             $(PANELS[key].form).hidden = key !== name;
         });
@@ -71,34 +63,46 @@
         $("tab-register").classList.toggle("active", name === "register");
         $("tab-login").setAttribute("aria-selected", String(name === "login"));
         $("tab-register").setAttribute("aria-selected", String(name === "register"));
-        $("auth-title").textContent = meta.title;
-        $("auth-sub").textContent = meta.sub;
+        paintPanelTexts(name);
         // Sozlama kiritilmagan bo'lsa, sababini ko'rsatuvchi xabar yo'qolib ketmasin
         if (!keepNotice && sb) setNotice("");
         const first = $(meta.focus);
         if (first && !$("auth-screen").hidden) first.focus();
     }
 
-    function setNotice(text, type) {
+    // Xabar kalit orqali berilsa, til almashganda qayta tarjima qilinadi
+    function setNotice(content, type, params) {
         const el = $("auth-notice");
-        if (!text) {
+        if (!content) {
+            noticeState = null;
             el.hidden = true;
             el.textContent = "";
             el.className = "notice";
             return;
         }
-        el.textContent = text;
-        el.className = `notice ${type || "info"}`;
+        noticeState = { content, type: type || "info", params };
+        paintNotice();
+    }
+
+    function paintNotice() {
+        const el = $("auth-notice");
+        if (!noticeState) return;
+        const { content, type, params } = noticeState;
+        el.textContent = content.startsWith("@") ? content.slice(1) : t(content, params);
+        el.className = `notice ${type}`;
         el.hidden = false;
     }
 
-    function setBusy(btnId, on, label) {
+    // Tayyor matnni (tarjimasiz) ko'rsatish uchun "@" bilan boshlanadi
+    const raw = (text) => `@${text}`;
+
+    function setBusy(btnId, on, labelKey) {
         busy = on;
         const btn = $(btnId);
         if (!btn) return;
         if (on) {
             btn.dataset.label = btn.textContent;
-            btn.textContent = label;
+            btn.textContent = t(labelKey);
             btn.disabled = true;
         } else {
             if (btn.dataset.label) btn.textContent = btn.dataset.label;
@@ -108,6 +112,7 @@
 
     // ---------- Tekshiruvlar ----------
     const NAME_RE = /^[\p{L}][\p{L}\p{M}'’ʻʼ\- ]{1,29}$/u;
+    const NICK_RE = /^[\p{L}\d._]{3,20}$/u;
 
     function formatPhoneInput(input) {
         let d = input.value.replace(/\D/g, "");
@@ -127,54 +132,105 @@
         return `+998 ${phone.slice(4, 6)} *** ** ${phone.slice(-2)}`;
     }
 
+    // Xato bo'lsa matn qaytaradi, to'g'ri bo'lsa bo'sh satr
     function checkPassword(p) {
-        if (p.length < 8) return "Parol kamida 8 ta belgidan iborat bo'lsin.";
-        if (p.length > 72) return "Parol 72 ta belgidan oshmasin.";
-        if (!/[A-Za-z]/.test(p) || !/\d/.test(p)) return "Parolda kamida bitta harf va bitta raqam bo'lsin.";
+        if (p.length < 8) return t("auth.e.passmin");
+        if (p.length > 72) return t("auth.e.passmax");
+        if (!/[A-Za-z]/.test(p) || !/\d/.test(p)) return t("auth.e.passmix");
         return "";
     }
 
-    function humanError(err) {
-        const raw = err && err.message ? String(err.message) : String(err || "");
-        const msg = raw.toLowerCase();
+    function humanKey(err) {
+        const rawMsg = err && err.message ? String(err.message) : String(err || "");
+        const msg = rawMsg.toLowerCase();
         const status = err && err.status;
 
-        if (msg.includes("invalid login credentials")) return "Telefon raqam yoki parol noto'g'ri.";
-        if (msg.includes("already registered") || msg.includes("already been registered"))
-            return "Bu telefon raqam allaqachon ro'yxatdan o'tgan. \"Kirish\" bo'limidan foydalaning.";
-        if (msg.includes("expired") || (msg.includes("otp") && msg.includes("invalid")))
-            return "Kod noto'g'ri yoki muddati tugagan.";
-        if (msg.includes("security purposes") || msg.includes("rate limit") || status === 429)
-            return "Juda ko'p urinish bo'ldi. Bir ozdan keyin qayta urinib ko'ring.";
-        if (msg.includes("same password") || msg.includes("different from the old"))
-            return "Yangi parol eskisidan farq qilishi kerak.";
-        if (msg.includes("password") && (msg.includes("least") || msg.includes("weak") || msg.includes("short")))
-            return "Parol juda qisqa yoki oddiy. Kuchliroq parol tanlang.";
-        if (msg.includes("phone") && msg.includes("disabled"))
-            return "Telefon orqali kirish serverda yoqilmagan (Supabase sozlamasini tekshiring).";
-        if (msg.includes("failed to fetch") || msg.includes("network"))
-            return "Internetga ulanib bo'lmadi. Aloqani tekshiring.";
-        if (msg.includes("sms") || msg.includes("hook"))
-            return "SMS yuborib bo'lmadi. Keyinroq qayta urinib ko'ring.";
-        return `Xatolik: ${raw || "noma'lum xato"}`;
+        if (msg.includes("invalid login credentials")) return ["err.creds"];
+        if (msg.includes("already registered") || msg.includes("already been registered")) return ["err.exists"];
+        if (msg.includes("expired") || (msg.includes("otp") && msg.includes("invalid"))) return ["err.code"];
+        if (msg.includes("security purposes") || msg.includes("rate limit") || status === 429) return ["err.rate"];
+        if (msg.includes("same password") || msg.includes("different from the old")) return ["err.same"];
+        if (msg.includes("password") && (msg.includes("least") || msg.includes("weak") || msg.includes("short"))) return ["err.weak"];
+        if (msg.includes("phone") && msg.includes("disabled")) return ["err.phoneoff"];
+        if (msg.includes("failed to fetch") || msg.includes("network")) return ["err.network"];
+        if (msg.includes("sms") || msg.includes("hook")) return ["err.sms"];
+        return ["err.generic", { msg: rawMsg || t("err.unknown") }];
+    }
+
+    function humanError(err) {
+        const [key, params] = humanKey(err);
+        return t(key, params);
+    }
+
+    function showError(err) {
+        const [key, params] = humanKey(err);
+        setNotice(key, "error", params);
     }
 
     function isUnknownUserError(err) {
         return /signups? not allowed|user not found|not found/i.test((err && err.message) || "");
     }
 
-    // ---------- Sessiya va hodisalar ----------
-    function emit(name, detail) {
-        document.dispatchEvent(new CustomEvent(name, { detail }));
+    // ---------- Foydalanuvchi ma'lumotlari ----------
+    function meta(user) {
+        return (user && user.user_metadata) || {};
+    }
+
+    function nickname(user) {
+        return String(meta(user).nickname || "").trim();
+    }
+
+    function fullName(user) {
+        const m = meta(user);
+        return [m.first_name, m.last_name].filter(Boolean).join(" ") || m.full_name || m.name || "";
     }
 
     function displayName(user) {
-        const m = (user && user.user_metadata) || {};
-        const full = [m.first_name, m.last_name].filter(Boolean).join(" ") || m.full_name || m.name;
+        const nick = nickname(user);
+        if (nick) return nick;
+        const full = fullName(user);
         if (full) return full;
         if (user && user.phone) return `+${String(user.phone).replace(/^\+/, "")}`;
         if (user && user.email) return user.email;
-        return "Foydalanuvchi";
+        return t("user.fallback");
+    }
+
+    function shortName(user) {
+        return nickname(user) || meta(user).first_name || displayName(user);
+    }
+
+    function initials(user) {
+        const nick = nickname(user);
+        const m = meta(user);
+        let letters = "";
+        if (m.first_name || m.last_name) {
+            letters = `${(m.first_name || "").charAt(0)}${(m.last_name || "").charAt(0)}`;
+        } else if (nick) {
+            letters = nick.slice(0, 2);
+        } else {
+            const full = fullName(user).split(/\s+/).filter(Boolean);
+            letters = full.length > 1 ? `${full[0].charAt(0)}${full[1].charAt(0)}` : (full[0] || "").slice(0, 2);
+        }
+        return (letters || "U").toUpperCase();
+    }
+
+    function avatarColor(user) {
+        const c = meta(user).avatar_color;
+        return AVATAR_COLORS.includes(c) ? c : AVATAR_COLORS[0];
+    }
+
+    // Parol bilan kirgan (telefon) foydalanuvchimi? Google foydalanuvchilarida parol yo'q
+    function hasPassword(user) {
+        return Boolean(user && user.phone);
+    }
+
+    function provider(user) {
+        return (user && user.app_metadata && user.app_metadata.provider) || "";
+    }
+
+    // ---------- Sessiya va hodisalar ----------
+    function emit(name, detail) {
+        document.dispatchEvent(new CustomEvent(name, { detail }));
     }
 
     function applySession(session) {
@@ -201,38 +257,81 @@
         if (!sb) return;
         await sb.auth.signOut();
         applySession(null);
-        setNotice("Tizimdan chiqdingiz.", "info");
+        setNotice("auth.loggedout", "info");
+    }
+
+    // Profil ma'lumotlarini yangilash (user_metadata)
+    async function updateProfile(data) {
+        if (!sb || !currentUser) throw new Error("not signed in");
+        const { data: res, error } = await sb.auth.updateUser({ data });
+        if (error) throw error;
+        if (res && res.user) {
+            currentUser = res.user;
+            emit("auth:update", { user: currentUser });
+        }
+        return currentUser;
+    }
+
+    // Parolni o'zgartirish: avval joriy parol tekshiriladi
+    async function changePassword(current, next) {
+        if (!sb || !currentUser || !hasPassword(currentUser)) throw new Error("no password account");
+        const phone = `+${String(currentUser.phone).replace(/^\+/, "")}`;
+        const { error: checkError } = await sb.auth.signInWithPassword({ phone, password: current });
+        if (checkError) {
+            if (/invalid login credentials/i.test(checkError.message || "")) {
+                const wrong = new Error("wrong password");
+                wrong.code = "wrong";
+                throw wrong;
+            }
+            throw checkError;
+        }
+        const { error } = await sb.auth.updateUser({ password: next });
+        if (error) throw error;
     }
 
     window.Auth = {
         getUser: () => currentUser,
+        client: () => sb,
         getAccessToken,
         signOut,
-        displayName
+        showPanel,
+        updateProfile,
+        changePassword,
+        checkPassword,
+        humanError,
+        displayName,
+        shortName,
+        nickname,
+        initials,
+        avatarColor,
+        hasPassword,
+        provider,
+        isValidName: (v) => NAME_RE.test(v),
+        isValidNick: (v) => NICK_RE.test(v),
+        AVATAR_COLORS
     };
 
     // ---------- SMS kod uchun sanoq ----------
     function startResendCountdown(btn) {
         clearInterval(resendTimer);
-        const label = "Kodni qayta yuborish";
         let left = RESEND_SECONDS;
         btn.disabled = true;
-        btn.textContent = `${label} (${left})`;
+        btn.textContent = `${t("auth.resend")} (${left})`;
         resendTimer = setInterval(() => {
             left -= 1;
             if (left <= 0) {
                 clearInterval(resendTimer);
                 btn.disabled = false;
-                btn.textContent = label;
+                btn.textContent = t("auth.resend");
             } else {
-                btn.textContent = `${label} (${left})`;
+                btn.textContent = `${t("auth.resend")} (${left})`;
             }
         }, 1000);
     }
 
-    function openVerify(text) {
+    function openVerify(key, params) {
         showPanel("verify", true);
-        $("verify-text").textContent = text;
+        $("verify-text").textContent = t(key, params);
         $("verify-code").value = "";
         $("verify-code").focus();
         startResendCountdown($("verify-resend"));
@@ -249,15 +348,15 @@
         const pass = $("reg-password").value;
         const pass2 = $("reg-password2").value;
 
-        if (!NAME_RE.test(first)) return setNotice("Ismni to'g'ri yozing (faqat harflar, kamida 2 ta).", "error");
-        if (!NAME_RE.test(last)) return setNotice("Familiyani to'g'ri yozing (faqat harflar, kamida 2 ta).", "error");
-        if (!phone) return setNotice("Telefon raqamni to'liq yozing (9 ta raqam, masalan 90 123 45 67).", "error");
+        if (!NAME_RE.test(first)) return setNotice("auth.e.first", "error");
+        if (!NAME_RE.test(last)) return setNotice("auth.e.last", "error");
+        if (!phone) return setNotice("auth.e.phone", "error");
         const passError = checkPassword(pass);
-        if (passError) return setNotice(passError, "error");
-        if (pass !== pass2) return setNotice("Parollar bir xil emas.", "error");
+        if (passError) return setNotice(raw(passError), "error");
+        if (pass !== pass2) return setNotice("auth.e.mismatch", "error");
 
         setNotice("");
-        setBusy("register-btn", true, "Yuborilmoqda...");
+        setBusy("register-btn", true, "auth.busy.send");
         try {
             const { data, error } = await sb.auth.signUp({
                 phone,
@@ -272,9 +371,9 @@
                 return;
             }
             pending = { phone, flow: "signup", verified: false };
-            openVerify(`${maskPhone(phone)} raqamiga SMS kod yuborildi. Kodni kiriting.`);
+            openVerify("auth.sent.verify", { phone: maskPhone(phone) });
         } catch (err) {
-            setNotice(humanError(err), "error");
+            showError(err);
         } finally {
             setBusy("register-btn", false);
         }
@@ -285,10 +384,10 @@
         if (busy || !pending) return;
 
         const code = $("verify-code").value.replace(/\D/g, "");
-        if (code.length !== 6) return setNotice("6 xonali SMS kodni kiriting.", "error");
+        if (code.length !== 6) return setNotice("auth.e.code", "error");
 
         setNotice("");
-        setBusy("verify-btn", true, "Tekshirilmoqda...");
+        setBusy("verify-btn", true, "auth.busy.verify");
         try {
             const { data, error } = await sb.auth.verifyOtp({ phone: pending.phone, token: code, type: "sms" });
             if (error) throw error;
@@ -296,7 +395,7 @@
             pending = null;
             applySession(data && data.session);
         } catch (err) {
-            setNotice(humanError(err), "error");
+            showError(err);
         } finally {
             setBusy("verify-btn", false);
         }
@@ -309,11 +408,11 @@
 
         const phone = readPhone($("login-phone"));
         const pass = $("login-password").value;
-        if (!phone) return setNotice("Telefon raqamni to'liq yozing (9 ta raqam, masalan 90 123 45 67).", "error");
-        if (!pass) return setNotice("Parolni yozing.", "error");
+        if (!phone) return setNotice("auth.e.phone", "error");
+        if (!pass) return setNotice("auth.e.nopass", "error");
 
         setNotice("");
-        setBusy("login-btn", true, "Kirilmoqda...");
+        setBusy("login-btn", true, "auth.busy.login");
         try {
             const { data, error } = await sb.auth.signInWithPassword({ phone, password: pass });
             if (error) {
@@ -322,14 +421,14 @@
                     pending = { phone, flow: "signup", verified: false };
                     const res = await sb.auth.resend({ type: "sms", phone });
                     if (res.error) throw res.error;
-                    openVerify(`${maskPhone(phone)} raqami hali tasdiqlanmagan. SMS kod yubordik.`);
+                    openVerify("auth.unverified", { phone: maskPhone(phone) });
                     return;
                 }
                 throw error;
             }
             applySession(data.session);
         } catch (err) {
-            setNotice(humanError(err), "error");
+            showError(err);
         } finally {
             setBusy("login-btn", false);
         }
@@ -339,7 +438,7 @@
     async function handleGoogle() {
         if (busy) return;
         setNotice("");
-        setBusy("google-btn", true, "Google ochilmoqda...");
+        setBusy("google-btn", true, "auth.busy.google");
         try {
             const { error } = await sb.auth.signInWithOAuth({
                 provider: "google",
@@ -348,7 +447,7 @@
             if (error) throw error;
             // Muvaffaqiyatli bo'lsa sahifa Google'ga o'tib ketadi
         } catch (err) {
-            setNotice(humanError(err), "error");
+            showError(err);
             setBusy("google-btn", false);
         }
     }
@@ -359,10 +458,10 @@
         if (busy) return;
 
         const phone = readPhone($("forgot-phone"));
-        if (!phone) return setNotice("Telefon raqamni to'liq yozing (9 ta raqam, masalan 90 123 45 67).", "error");
+        if (!phone) return setNotice("auth.e.phone", "error");
 
         setNotice("");
-        setBusy("forgot-btn", true, "Yuborilmoqda...");
+        setBusy("forgot-btn", true, "auth.busy.send");
         try {
             const { error } = await sb.auth.signInWithOtp({ phone, options: { shouldCreateUser: false } });
             // Raqam bazada yo'q bo'lsa ham bir xil javob beramiz (raqamlarni aniqlab bo'lmasligi uchun)
@@ -370,12 +469,12 @@
 
             pending = { phone, flow: "reset", verified: false };
             showPanel("reset", true);
-            $("reset-text").textContent = `Agar ${maskPhone(phone)} raqami ro'yxatdan o'tgan bo'lsa, SMS kod yuborildi.`;
+            $("reset-text").textContent = t("auth.reset.sent", { phone: maskPhone(phone) });
             ["reset-code", "reset-password", "reset-password2"].forEach((id) => ($(id).value = ""));
             $("reset-code").focus();
             startResendCountdown($("reset-resend"));
         } catch (err) {
-            setNotice(humanError(err), "error");
+            showError(err);
         } finally {
             setBusy("forgot-btn", false);
         }
@@ -389,14 +488,14 @@
         const pass = $("reset-password").value;
         const pass2 = $("reset-password2").value;
 
-        if (!pending.verified && code.length !== 6) return setNotice("6 xonali SMS kodni kiriting.", "error");
+        if (!pending.verified && code.length !== 6) return setNotice("auth.e.code", "error");
         const passError = checkPassword(pass);
-        if (passError) return setNotice(passError, "error");
-        if (pass !== pass2) return setNotice("Parollar bir xil emas.", "error");
+        if (passError) return setNotice(raw(passError), "error");
+        if (pass !== pass2) return setNotice("auth.e.mismatch", "error");
 
         setNotice("");
         resetting = true;
-        setBusy("reset-btn", true, "O'zgartirilmoqda...");
+        setBusy("reset-btn", true, "auth.busy.reset");
         try {
             if (!pending.verified) {
                 const { error } = await sb.auth.verifyOtp({ phone: pending.phone, token: code, type: "sms" });
@@ -410,9 +509,9 @@
             clearInterval(resendTimer);
             pending = null;
             showPanel("login");
-            setNotice("Parol o'zgartirildi. Yangi parol bilan kiring.", "success");
+            setNotice("auth.reset.done", "success");
         } catch (err) {
-            setNotice(humanError(err), "error");
+            showError(err);
         } finally {
             resetting = false;
             setBusy("reset-btn", false);
@@ -450,10 +549,10 @@
                 });
                 if (error && !isUnknownUserError(error)) throw error;
             }
-            setNotice("Yangi kod yuborildi.", "success");
+            setNotice("auth.newcode", "success");
             startResendCountdown(btn);
         } catch (err) {
-            setNotice(humanError(err), "error");
+            showError(err);
             btn.disabled = false;
         } finally {
             busy = false;
@@ -466,9 +565,17 @@
         const params = new URLSearchParams(source);
         const description = params.get("error_description");
         if (description) {
-            setNotice(`Google orqali kirib bo'lmadi: ${description}`, "error");
+            setNotice("auth.google.err", "error", { msg: description });
             window.history.replaceState(null, "", window.location.pathname);
         }
+    }
+
+    // ---------- Parol "Ko'rsat / Yashir" tugmalari ----------
+    function syncToggles() {
+        document.querySelectorAll(".pass-toggle").forEach((btn) => {
+            const input = $(btn.dataset.target);
+            btn.textContent = input && input.type === "text" ? t("common.hide") : t("common.show");
+        });
     }
 
     // ---------- Hodisalarni ulash ----------
@@ -488,8 +595,15 @@
             const input = $(toggle.dataset.target);
             const show = input.type === "password";
             input.type = show ? "text" : "password";
-            toggle.textContent = show ? "Yashir" : "Ko'rsat";
             toggle.setAttribute("aria-pressed", String(show));
+            syncToggles();
+        });
+
+        // Til almashganda dinamik matnlarni yangilash
+        document.addEventListener("i18n:change", () => {
+            paintPanelTexts(currentPanel);
+            paintNotice();
+            syncToggles();
         });
 
         $("tab-login").addEventListener("click", () => showPanel("login"));
@@ -520,15 +634,11 @@
     // DOMContentLoaded'da: shunda main.js ham hodisalarni tinglashga ulangan bo'ladi.
     async function init() {
         wireEvents();
+        syncToggles();
         showPanel("login");
 
         if (!configured || !sdkReady) {
-            setNotice(
-                configured
-                    ? "Supabase kutubxonasi yuklanmadi. Internetni tekshirib, sahifani yangilang."
-                    : "Sozlama kiritilmagan: js/config.js ichiga Supabase URL va kalitni yozing.",
-                "error"
-            );
+            setNotice(configured ? "auth.nosdk" : "auth.noconfig", "error");
             document
                 .querySelectorAll("#auth-screen button[type=submit], #google-btn")
                 .forEach((btn) => (btn.disabled = true));

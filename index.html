@@ -1,48 +1,195 @@
 <!DOCTYPE html>
-<html lang="uz">
+<html lang="uz" data-theme="dark">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="color-scheme" content="dark">
-    <meta name="theme-color" content="#0a0e14">
-    <title>quiz.dev | Kompyuter, HTML, CSS va JavaScript testi</title>
-    <link rel="stylesheet" href="css/main.css">
-    <!-- Skriptlar shu tartibda ishlaydi: sozlama -> Supabase -> kirish (auth) -> test -->
+    <meta name="color-scheme" content="dark light">
+    <meta name="theme-color" content="#0b1020">
+    <title>quiz.dev | Bilimingizni sinab ko'ring</title>
+    <!-- Mavzu va til sahifa chizilishidan oldin qo'llanadi (yonib ketmasligi uchun) -->
+    <script>
+        (function () {
+            try {
+                var s = JSON.parse(localStorage.getItem("quizdev:settings") || "{}");
+                var theme = s.theme || "dark";
+                var dark = theme === "dark" || (theme === "auto" && window.matchMedia("(prefers-color-scheme: dark)").matches);
+                var root = document.documentElement;
+                root.setAttribute("data-theme", dark ? "dark" : "light");
+                root.setAttribute("data-size", s.size === "large" ? "large" : "normal");
+                if (s.lang === "ru" || s.lang === "en" || s.lang === "uz") root.lang = s.lang;
+            } catch (e) { /* standart: tungi mavzu */ }
+        })();
+    </script>
+    <link rel="stylesheet" href="/css/main.css">
+    <!-- Skriptlar shu tartibda ishlaydi: sozlama -> Supabase -> tillar -> savollar -> kirish -> tarix -> asosiy -->
     <script src="js/config.js" defer></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.39.3/dist/umd/supabase.js" defer></script>
+    <script src="js/i18n.js" defer></script>
+    <script src="js/questions.js" defer></script>
     <script src="js/auth.js" defer></script>
+    <script src="js/history.js" defer></script>
     <script src="js/main.js" defer></script>
 </head>
 <body>
-    <!-- Yuqori panel (faqat tizimga kirgandan keyin ko'rinadi) -->
-    <header id="topbar" class="topbar" hidden>
-        <div class="brand"><span class="brand-mark">&lt;/&gt;</span> Quiz<span class="brand-dot">.</span>dev</div>
-        <div class="user">
-            <span class="user-chip"><span class="status-dot" aria-hidden="true"></span><span id="user-name">-</span></span>
-            <button id="logout-btn" class="btn ghost small" type="button">Chiqish</button>
+    <!-- ================= Yuqori panel ================= -->
+    <header id="topbar" class="topbar">
+        <div class="topbar-in">
+            <button id="brand" class="brand" type="button" aria-label="quiz.dev">
+                <span class="brand-mark">&lt;/&gt;</span> Quiz<span class="brand-dot">.</span>dev
+            </button>
+
+            <nav id="main-nav" class="nav" data-i18n-aria="nav.label" hidden>
+                <button class="nav-btn" type="button" data-nav="dashboard" data-i18n="nav.tests"></button>
+                <button class="nav-btn" type="button" data-nav="history" data-i18n="nav.history"></button>
+                <button class="nav-btn" type="button" data-nav="settings" data-i18n="nav.settings"></button>
+            </nav>
+
+            <div class="top-actions">
+                <!-- Mehmon (tizimga kirmagan) uchun -->
+                <div id="guest-actions" class="guest-actions" hidden>
+                    <select id="guest-lang" class="select small" data-i18n-aria="top.lang">
+                        <option value="uz">O'zbekcha</option>
+                        <option value="ru">Русский</option>
+                        <option value="en">English</option>
+                    </select>
+                    <button id="quick-theme" class="icon-btn" type="button" data-i18n-aria="top.theme">
+                        <svg class="i-sun" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+                        <svg class="i-moon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+                    </button>
+                    <button id="top-login" class="btn ghost small" type="button" data-open-auth="login" data-i18n="top.login"></button>
+                    <button id="top-register" class="btn primary small" type="button" data-open-auth="register" data-i18n="top.register"></button>
+                </div>
+
+                <!-- Tizimga kirgan foydalanuvchi uchun: profil (o'ng yuqori burchak) -->
+                <div id="user-menu" class="user-menu" hidden>
+                    <button id="avatar-btn" class="avatar-btn" type="button" aria-haspopup="true" aria-expanded="false" data-i18n-aria="menu.account">
+                        <span id="avatar" class="avatar" aria-hidden="true">U</span>
+                        <span id="user-name" class="user-name">-</span>
+                    </button>
+                    <div id="menu" class="menu" hidden>
+                        <div class="menu-head">
+                            <strong id="menu-name"></strong>
+                            <span id="menu-sub"></span>
+                        </div>
+                        <button class="menu-item" type="button" data-go="profile" data-i18n="menu.profile"></button>
+                        <button class="menu-item" type="button" data-go="settings" data-i18n="nav.settings"></button>
+                        <button id="logout-btn" class="menu-item danger" type="button" data-i18n="menu.logout"></button>
+                    </div>
+                </div>
+            </div>
         </div>
     </header>
 
-    <main class="app">
+    <main id="app" class="app" data-screen="boot">
 
-        <!-- Yuklanish oynasi (sessiya tekshirilayotganda) -->
+        <!-- ================= Yuklanish ================= -->
         <section id="boot-screen" class="card">
             <div class="term-bar"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span class="term-title">~/quiz/boot</span></div>
             <div class="term-body">
-                <p id="boot-text" class="boot">$ sessiya tekshirilmoqda<span class="cursor" aria-hidden="true"></span></p>
+                <p class="boot"><span id="boot-text" data-i18n="boot.text"></span><span class="cursor" aria-hidden="true"></span></p>
             </div>
         </section>
 
-        <!-- Kirish / ro'yxatdan o'tish oynasi -->
+        <!-- ================= Bosh sahifa (onboarding) ================= -->
+        <section id="landing-screen" class="landing" hidden>
+            <div class="hero">
+                <div class="hero-copy">
+                    <h1 class="hero-title" data-i18n="land.title"></h1>
+                    <p class="hero-lead" data-i18n="land.lead"></p>
+                    <div class="hero-cta">
+                        <button class="btn primary" type="button" data-open-auth="register" data-i18n="land.cta.start"></button>
+                        <button class="btn ghost" type="button" data-open-auth="login" data-i18n="land.cta.login"></button>
+                    </div>
+                    <p class="hero-note" data-i18n="land.note"></p>
+                    <div id="land-facts" class="facts"></div>
+                </div>
+
+                <!-- Test qanday ko'rinishini ko'rsatuvchi namuna oyna -->
+                <div class="card mock" aria-hidden="true">
+                    <div class="term-bar"><span class="dots"><i></i><i></i><i></i></span><span class="term-title">~/quiz/html</span></div>
+                    <div class="term-body mock-body">
+                        <p class="mock-meta"><span>3 / 10</span><span>4.2 s</span></p>
+                        <p class="mock-q" data-i18n="land.mock.q"></p>
+                        <ul class="mock-opts">
+                            <li><span class="letter">A</span>&lt;picture-src&gt;</li>
+                            <li><span class="letter">B</span>&lt;image&gt;</li>
+                            <li class="on"><span class="letter">C</span>&lt;img&gt;</li>
+                            <li><span class="letter">D</span>&lt;src&gt;</li>
+                        </ul>
+                        <p class="mock-prompt">$ next<span class="cursor"></span></p>
+                    </div>
+                </div>
+            </div>
+
+            <section class="section">
+                <h2 class="section-title" data-i18n="land.subjects.title"></h2>
+                <p id="land-subjects-lead" class="section-lead"></p>
+                <div id="land-subjects" class="chip-grid"></div>
+            </section>
+
+            <section class="section">
+                <h2 class="section-title" data-i18n="land.how.title"></h2>
+                <ol class="steps">
+                    <li>
+                        <span class="step-no">1</span>
+                        <h3 data-i18n="land.how.1.t"></h3>
+                        <p data-i18n="land.how.1.d"></p>
+                    </li>
+                    <li>
+                        <span class="step-no">2</span>
+                        <h3 data-i18n="land.how.2.t"></h3>
+                        <p data-i18n="land.how.2.d"></p>
+                    </li>
+                    <li>
+                        <span class="step-no">3</span>
+                        <h3 data-i18n="land.how.3.t"></h3>
+                        <p data-i18n="land.how.3.d"></p>
+                    </li>
+                </ol>
+            </section>
+
+            <section class="section">
+                <h2 class="section-title" data-i18n="land.feat.title"></h2>
+                <div class="feat-grid">
+                    <div class="feat"><h3 data-i18n="land.feat.1.t"></h3><p data-i18n="land.feat.1.d"></p></div>
+                    <div class="feat"><h3 data-i18n="land.feat.2.t"></h3><p data-i18n="land.feat.2.d"></p></div>
+                    <div class="feat"><h3 data-i18n="land.feat.3.t"></h3><p data-i18n="land.feat.3.d"></p></div>
+                    <div class="feat"><h3 data-i18n="land.feat.4.t"></h3><p data-i18n="land.feat.4.d"></p></div>
+                </div>
+            </section>
+
+            <section class="section">
+                <h2 class="section-title" data-i18n="land.faq.title"></h2>
+                <div class="faq">
+                    <details><summary data-i18n="land.faq.1.q"></summary><p data-i18n="land.faq.1.a"></p></details>
+                    <details><summary data-i18n="land.faq.2.q"></summary><p data-i18n="land.faq.2.a"></p></details>
+                    <details><summary data-i18n="land.faq.3.q"></summary><p data-i18n="land.faq.3.a"></p></details>
+                    <details><summary data-i18n="land.faq.4.q"></summary><p data-i18n="land.faq.4.a"></p></details>
+                </div>
+            </section>
+
+            <section class="final-cta">
+                <div>
+                    <h2 data-i18n="land.final.title"></h2>
+                    <p data-i18n="land.final.d"></p>
+                </div>
+                <button class="btn primary" type="button" data-open-auth="register" data-i18n="land.cta.start"></button>
+            </section>
+
+            <footer class="site-footer" data-i18n="land.footer"></footer>
+        </section>
+
+        <!-- ================= Kirish / ro'yxatdan o'tish ================= -->
         <section id="auth-screen" class="card" hidden>
             <div class="term-bar"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span class="term-title">~/quiz/auth</span></div>
             <div class="term-body">
+                <button id="auth-home" class="link back-link" type="button" data-i18n="auth.home"></button>
                 <h1 id="auth-title">Hisobga kirish</h1>
-                <p id="auth-sub" class="lead">Telefon raqam va parolingiz bilan kiring.</p>
+                <p id="auth-sub" class="lead"></p>
 
                 <div id="tabs" class="tabs" role="tablist">
-                    <button id="tab-login" class="tab active" type="button" role="tab" aria-selected="true">Kirish</button>
-                    <button id="tab-register" class="tab" type="button" role="tab" aria-selected="false">Ro'yxatdan o'tish</button>
+                    <button id="tab-login" class="tab active" type="button" role="tab" aria-selected="true" data-i18n="top.login"></button>
+                    <button id="tab-register" class="tab" type="button" role="tab" aria-selected="false" data-i18n="top.register"></button>
                 </div>
 
                 <p id="auth-notice" class="notice" role="status" aria-live="polite" hidden></p>
@@ -50,88 +197,88 @@
                 <!-- 1) Kirish -->
                 <form id="login-form" class="auth-form" novalidate>
                     <div class="field-group">
-                        <label class="field" for="login-phone">Telefon raqam</label>
+                        <label class="field" for="login-phone" data-i18n="f.phone"></label>
                         <div class="phone-field">
                             <span class="prefix">+998</span>
                             <input id="login-phone" class="input" type="tel" inputmode="numeric" autocomplete="tel-national" placeholder="90 123 45 67">
                         </div>
                     </div>
                     <div class="field-group">
-                        <label class="field" for="login-password">Parol</label>
+                        <label class="field" for="login-password" data-i18n="f.password"></label>
                         <div class="pass-field">
-                            <input id="login-password" class="input" type="password" autocomplete="current-password" placeholder="Parolingiz">
-                            <button class="pass-toggle" type="button" data-target="login-password" aria-pressed="false">Ko'rsat</button>
+                            <input id="login-password" class="input" type="password" autocomplete="current-password" data-i18n-ph="ph.password">
+                            <button class="pass-toggle" type="button" data-target="login-password" aria-pressed="false"></button>
                         </div>
                     </div>
                     <div class="row-links">
-                        <button id="forgot-link" class="link" type="button">Parolni unutdingizmi?</button>
+                        <button id="forgot-link" class="link" type="button" data-i18n="auth.forgot.link"></button>
                     </div>
-                    <button id="login-btn" class="btn primary block" type="submit">Kirish</button>
+                    <button id="login-btn" class="btn primary block" type="submit" data-i18n="top.login"></button>
                 </form>
 
                 <!-- 2) Ro'yxatdan o'tish -->
                 <form id="register-form" class="auth-form" novalidate hidden>
                     <div class="row-2">
                         <div class="field-group">
-                            <label class="field" for="reg-first">Ism</label>
-                            <input id="reg-first" class="input" type="text" maxlength="30" autocomplete="given-name" placeholder="Ismingiz">
+                            <label class="field" for="reg-first" data-i18n="f.first"></label>
+                            <input id="reg-first" class="input" type="text" maxlength="30" autocomplete="given-name" data-i18n-ph="ph.first">
                         </div>
                         <div class="field-group">
-                            <label class="field" for="reg-last">Familiya</label>
-                            <input id="reg-last" class="input" type="text" maxlength="30" autocomplete="family-name" placeholder="Familiyangiz">
+                            <label class="field" for="reg-last" data-i18n="f.last"></label>
+                            <input id="reg-last" class="input" type="text" maxlength="30" autocomplete="family-name" data-i18n-ph="ph.last">
                         </div>
                     </div>
                     <div class="field-group">
-                        <label class="field" for="reg-phone">Telefon raqam</label>
+                        <label class="field" for="reg-phone" data-i18n="f.phone"></label>
                         <div class="phone-field">
                             <span class="prefix">+998</span>
                             <input id="reg-phone" class="input" type="tel" inputmode="numeric" autocomplete="tel-national" placeholder="90 123 45 67">
                         </div>
                     </div>
                     <div class="field-group">
-                        <label class="field" for="reg-password">Parol</label>
+                        <label class="field" for="reg-password" data-i18n="f.password"></label>
                         <div class="pass-field">
-                            <input id="reg-password" class="input" type="password" autocomplete="new-password" placeholder="Kamida 8 ta belgi">
-                            <button class="pass-toggle" type="button" data-target="reg-password" aria-pressed="false">Ko'rsat</button>
+                            <input id="reg-password" class="input" type="password" autocomplete="new-password" data-i18n-ph="ph.min8">
+                            <button class="pass-toggle" type="button" data-target="reg-password" aria-pressed="false"></button>
                         </div>
-                        <p class="hint">Kamida 8 ta belgi, ichida harf va raqam bo'lsin.</p>
+                        <p class="hint" data-i18n="auth.hint.pass"></p>
                     </div>
                     <div class="field-group">
-                        <label class="field" for="reg-password2">Parolni takrorlang</label>
+                        <label class="field" for="reg-password2" data-i18n="f.password2"></label>
                         <div class="pass-field">
-                            <input id="reg-password2" class="input" type="password" autocomplete="new-password" placeholder="Parolni qayta yozing">
-                            <button class="pass-toggle" type="button" data-target="reg-password2" aria-pressed="false">Ko'rsat</button>
+                            <input id="reg-password2" class="input" type="password" autocomplete="new-password" data-i18n-ph="ph.repeat">
+                            <button class="pass-toggle" type="button" data-target="reg-password2" aria-pressed="false"></button>
                         </div>
                     </div>
-                    <button id="register-btn" class="btn primary block" type="submit">Ro'yxatdan o'tish</button>
+                    <button id="register-btn" class="btn primary block" type="submit" data-i18n="top.register"></button>
                 </form>
 
                 <!-- 3) Ro'yxatdan o'tishda telefonni SMS kod bilan tasdiqlash -->
                 <form id="verify-form" class="auth-form" novalidate hidden>
                     <p id="verify-text" class="lead"></p>
                     <div class="field-group">
-                        <label class="field" for="verify-code">SMS kod</label>
+                        <label class="field" for="verify-code" data-i18n="f.sms"></label>
                         <input id="verify-code" class="input code-input" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000">
                     </div>
-                    <button id="verify-btn" class="btn primary block" type="submit">Tasdiqlash</button>
+                    <button id="verify-btn" class="btn primary block" type="submit" data-i18n="auth.verify.btn"></button>
                     <div class="row-links spread">
-                        <button id="verify-resend" class="link" type="button" disabled>Kodni qayta yuborish</button>
-                        <button id="verify-back" class="link" type="button">Orqaga</button>
+                        <button id="verify-resend" class="link" type="button" disabled data-i18n="auth.resend"></button>
+                        <button id="verify-back" class="link" type="button" data-i18n="auth.back"></button>
                     </div>
                 </form>
 
                 <!-- 4) Parolni unutdim: telefon raqam -->
                 <form id="forgot-form" class="auth-form" novalidate hidden>
                     <div class="field-group">
-                        <label class="field" for="forgot-phone">Telefon raqam</label>
+                        <label class="field" for="forgot-phone" data-i18n="f.phone"></label>
                         <div class="phone-field">
                             <span class="prefix">+998</span>
                             <input id="forgot-phone" class="input" type="tel" inputmode="numeric" autocomplete="tel-national" placeholder="90 123 45 67">
                         </div>
                     </div>
-                    <button id="forgot-btn" class="btn primary block" type="submit">SMS kod yuborish</button>
+                    <button id="forgot-btn" class="btn primary block" type="submit" data-i18n="auth.forgot.btn"></button>
                     <div class="row-links">
-                        <button id="forgot-back" class="link" type="button">Kirishga qaytish</button>
+                        <button id="forgot-back" class="link" type="button" data-i18n="auth.forgot.back"></button>
                     </div>
                 </form>
 
@@ -139,34 +286,34 @@
                 <form id="reset-form" class="auth-form" novalidate hidden>
                     <p id="reset-text" class="lead"></p>
                     <div class="field-group">
-                        <label class="field" for="reset-code">SMS kod</label>
+                        <label class="field" for="reset-code" data-i18n="f.sms"></label>
                         <input id="reset-code" class="input code-input" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000">
                     </div>
                     <div class="field-group">
-                        <label class="field" for="reset-password">Yangi parol</label>
+                        <label class="field" for="reset-password" data-i18n="f.newpass"></label>
                         <div class="pass-field">
-                            <input id="reset-password" class="input" type="password" autocomplete="new-password" placeholder="Kamida 8 ta belgi">
-                            <button class="pass-toggle" type="button" data-target="reset-password" aria-pressed="false">Ko'rsat</button>
+                            <input id="reset-password" class="input" type="password" autocomplete="new-password" data-i18n-ph="ph.min8">
+                            <button class="pass-toggle" type="button" data-target="reset-password" aria-pressed="false"></button>
                         </div>
-                        <p class="hint">Kamida 8 ta belgi, ichida harf va raqam bo'lsin.</p>
+                        <p class="hint" data-i18n="auth.hint.pass"></p>
                     </div>
                     <div class="field-group">
-                        <label class="field" for="reset-password2">Yangi parolni takrorlang</label>
+                        <label class="field" for="reset-password2" data-i18n="f.newpass2"></label>
                         <div class="pass-field">
-                            <input id="reset-password2" class="input" type="password" autocomplete="new-password" placeholder="Parolni qayta yozing">
-                            <button class="pass-toggle" type="button" data-target="reset-password2" aria-pressed="false">Ko'rsat</button>
+                            <input id="reset-password2" class="input" type="password" autocomplete="new-password" data-i18n-ph="ph.repeat">
+                            <button class="pass-toggle" type="button" data-target="reset-password2" aria-pressed="false"></button>
                         </div>
                     </div>
-                    <button id="reset-btn" class="btn primary block" type="submit">Parolni o'zgartirish</button>
+                    <button id="reset-btn" class="btn primary block" type="submit" data-i18n="auth.reset.btn"></button>
                     <div class="row-links spread">
-                        <button id="reset-resend" class="link" type="button" disabled>Kodni qayta yuborish</button>
-                        <button id="reset-back" class="link" type="button">Bekor qilish</button>
+                        <button id="reset-resend" class="link" type="button" disabled data-i18n="auth.resend"></button>
+                        <button id="reset-back" class="link" type="button" data-i18n="auth.cancel"></button>
                     </div>
                 </form>
 
-                <!-- Google orqali kirish (Kirish va Ro'yxatdan o'tish oynalarida ko'rinadi) -->
+                <!-- Google orqali kirish -->
                 <div id="oauth-block">
-                    <div class="divider"><span>yoki</span></div>
+                    <div class="divider"><span data-i18n="auth.or"></span></div>
                     <button id="google-btn" class="btn google block" type="button">
                         <svg viewBox="0 0 48 48" width="18" height="18" aria-hidden="true" focusable="false">
                             <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/>
@@ -174,36 +321,33 @@
                             <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/>
                             <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/>
                         </svg>
-                        <span>Google orqali kirish</span>
+                        <span data-i18n="auth.google"></span>
                     </button>
                 </div>
             </div>
         </section>
 
-        <!-- Boshlash oynasi -->
-        <section id="start-screen" class="card" hidden>
-            <div class="term-bar"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span class="term-title">~/quiz/start</span></div>
-            <div class="term-body">
-                <p class="whoami">$ whoami <span class="arrow">&rarr;</span> <span id="start-user">-</span></p>
-                <h1>Kompyuter, HTML, CSS va JavaScript testi</h1>
-                <div class="tags" aria-hidden="true"><span>computer</span><span>html</span><span>css</span><span>js</span></div>
-                <p class="lead">20 ta savol: kompyuter savodxonligi, HTML, CSS va JavaScript. Har biriga 4 ta variant (A, B, C, D) beriladi.</p>
-                <ul class="rules">
-                    <li>Savolga javob tanlamasdan keyingisiga o'tib bo'lmaydi.</li>
-                    <li>To'g'ri yoki noto'g'ri ekani test oxirida ko'rsatiladi.</li>
-                    <li>Har bir savolga sarflangan vaqt ham natijada chiqadi.</li>
-                    <li>Klaviaturadan A, B, C, D tugmalari va Enter ishlaydi.</li>
-                </ul>
-                <button id="start-btn" class="btn primary" type="button">Testni boshlash</button>
+        <!-- ================= Boshqaruv paneli (fan tanlash) ================= -->
+        <section id="dashboard-screen" hidden>
+            <div class="page-head">
+                <h1 id="dash-title"></h1>
+                <p id="dash-sub" class="lead"></p>
             </div>
+            <div id="dash-stats" class="stat-strip"></div>
+            <div id="subject-grid" class="subject-grid"></div>
         </section>
 
-        <!-- Savollar oynasi -->
+        <!-- ================= Savollar ================= -->
         <section id="quiz-screen" class="card" hidden>
-            <div class="term-bar"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span class="term-title">~/quiz/run</span></div>
+            <div class="term-bar">
+                <span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>
+                <span id="quiz-title" class="term-title">~/quiz/run</span>
+                <button id="quiz-exit" class="link bar-link" type="button" data-i18n="quiz.exit"></button>
+            </div>
             <div class="term-body">
                 <div class="quiz-top">
-                    <span id="counter">1 / 20</span>
+                    <span id="counter">1 / 10</span>
+                    <span id="quiz-subject" class="quiz-subject"></span>
                     <span id="timer">0.0 s</span>
                 </div>
                 <div class="progress" aria-hidden="true">
@@ -212,36 +356,227 @@
                 <h2 id="question"></h2>
                 <div id="options" class="options"></div>
                 <div class="quiz-bottom">
-                    <button id="next-btn" class="btn primary" type="button" disabled>Keyingisi</button>
+                    <button id="next-btn" class="btn primary" type="button" disabled data-i18n="quiz.next"></button>
                 </div>
             </div>
         </section>
 
-        <!-- Natija oynasi -->
+        <!-- ================= Natija ================= -->
         <section id="result-screen" class="card" hidden>
-            <div class="term-bar"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span class="term-title">~/quiz/result</span></div>
+            <div class="term-bar"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span id="result-title" class="term-title">~/quiz/result</span></div>
             <div class="term-body">
-                <h1>Test yakunlandi</h1>
+                <h1 data-i18n="res.title"></h1>
                 <div class="summary">
                     <div class="stat">
-                        <span class="stat-value" id="score">0 / 20</span>
-                        <span class="stat-label">To'g'ri javoblar</span>
+                        <span class="stat-value" id="score">0 / 10</span>
+                        <span class="stat-label" data-i18n="res.correct"></span>
                     </div>
                     <div class="stat">
                         <span class="stat-value" id="percent">0%</span>
-                        <span class="stat-label">Natija</span>
+                        <span class="stat-label" data-i18n="res.score"></span>
                     </div>
                     <div class="stat">
                         <span class="stat-value" id="total-time">0 s</span>
-                        <span class="stat-label">Umumiy vaqt</span>
+                        <span class="stat-label" data-i18n="res.time"></span>
                     </div>
                 </div>
                 <p id="verdict" class="lead"></p>
+                <p id="save-status" class="send-status"></p>
                 <p id="send-status" class="send-status"></p>
-                <button id="send-btn" class="btn primary" type="button">Telegram botga yuborish</button>
-                <h2>Javoblar tahlili</h2>
+                <div class="btn-row">
+                    <button id="send-btn" class="btn primary" type="button"></button>
+                    <button id="retry-btn" class="btn secondary" type="button" data-i18n="res.retry"></button>
+                    <button id="res-subjects-btn" class="btn ghost" type="button" data-i18n="res.subjects"></button>
+                    <button id="res-history-btn" class="btn ghost" type="button" data-i18n="res.history"></button>
+                </div>
+                <h2 class="review-title" data-i18n="res.review"></h2>
                 <ol id="review" class="review"></ol>
-                <button id="restart-btn" class="btn primary" type="button">Qaytadan boshlash</button>
+            </div>
+        </section>
+
+        <!-- ================= Tarix ================= -->
+        <section id="history-screen" hidden>
+            <div class="page-head">
+                <h1 data-i18n="hist.title"></h1>
+                <p class="lead" data-i18n="hist.sub"></p>
+            </div>
+            <div id="history-stats" class="stat-strip"></div>
+            <div id="history-toolbar" class="toolbar">
+                <label class="field inline-field" for="history-filter" data-i18n="hist.filter"></label>
+                <select id="history-filter" class="select"></select>
+            </div>
+            <p id="history-notice" class="notice info" hidden></p>
+            <ul id="history-list" class="history-list"></ul>
+            <div id="history-empty" class="empty" hidden>
+                <h2 id="history-empty-title"></h2>
+                <p id="history-empty-text"></p>
+                <button id="history-empty-cta" class="btn primary" type="button" data-i18n="hist.empty.cta"></button>
+            </div>
+        </section>
+
+        <!-- ================= Sozlamalar ================= -->
+        <section id="settings-screen" hidden>
+            <div class="page-head">
+                <h1 data-i18n="nav.settings"></h1>
+                <p class="lead" data-i18n="set.sub"></p>
+            </div>
+
+            <p id="settings-notice" class="notice" role="status" aria-live="polite" hidden></p>
+
+            <div class="panel">
+                <h2 class="panel-title" data-i18n="set.appearance"></h2>
+
+                <div class="setting-row">
+                    <div class="setting-text">
+                        <strong data-i18n="set.lang"></strong>
+                        <span data-i18n="set.lang.d"></span>
+                    </div>
+                    <div id="seg-lang" class="seg" role="group" data-i18n-aria="set.lang">
+                        <button type="button" data-value="uz" aria-pressed="false">O'zbekcha</button>
+                        <button type="button" data-value="ru" aria-pressed="false">Русский</button>
+                        <button type="button" data-value="en" aria-pressed="false">English</button>
+                    </div>
+                </div>
+
+                <div class="setting-row">
+                    <div class="setting-text">
+                        <strong data-i18n="set.theme"></strong>
+                        <span data-i18n="set.theme.d"></span>
+                    </div>
+                    <div id="seg-theme" class="seg" role="group" data-i18n-aria="set.theme">
+                        <button type="button" data-value="dark" aria-pressed="false" data-i18n="set.theme.dark"></button>
+                        <button type="button" data-value="light" aria-pressed="false" data-i18n="set.theme.light"></button>
+                        <button type="button" data-value="auto" aria-pressed="false" data-i18n="set.theme.auto"></button>
+                    </div>
+                </div>
+
+                <div class="setting-row">
+                    <div class="setting-text">
+                        <strong data-i18n="set.size"></strong>
+                        <span data-i18n="set.size.d"></span>
+                    </div>
+                    <div id="seg-size" class="seg" role="group" data-i18n-aria="set.size">
+                        <button type="button" data-value="normal" aria-pressed="false" data-i18n="set.size.normal"></button>
+                        <button type="button" data-value="large" aria-pressed="false" data-i18n="set.size.large"></button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="panel">
+                <h2 class="panel-title" data-i18n="set.quiz"></h2>
+
+                <div class="setting-row">
+                    <div class="setting-text">
+                        <strong data-i18n="set.timer"></strong>
+                        <span data-i18n="set.timer.d"></span>
+                    </div>
+                    <button id="sw-timer" class="switch" type="button" role="switch" aria-checked="true" data-i18n-aria="set.timer"></button>
+                </div>
+
+                <div class="setting-row">
+                    <div class="setting-text">
+                        <strong data-i18n="set.shuffle"></strong>
+                        <span data-i18n="set.shuffle.d"></span>
+                    </div>
+                    <button id="sw-shuffle" class="switch" type="button" role="switch" aria-checked="true" data-i18n-aria="set.shuffle"></button>
+                </div>
+            </div>
+
+            <div class="panel">
+                <h2 class="panel-title" data-i18n="set.data"></h2>
+                <div class="setting-row">
+                    <div class="setting-text">
+                        <strong data-i18n="set.clear"></strong>
+                        <span data-i18n="set.clear.d"></span>
+                    </div>
+                    <button id="clear-history" class="btn danger small" type="button" data-i18n="set.clear"></button>
+                </div>
+            </div>
+        </section>
+
+        <!-- ================= Profil ================= -->
+        <section id="profile-screen" hidden>
+            <div class="page-head">
+                <h1 data-i18n="menu.profile"></h1>
+                <p class="lead" data-i18n="prof.sub"></p>
+            </div>
+
+            <div class="profile-grid">
+                <aside class="panel profile-side">
+                    <span id="profile-avatar" class="avatar big" aria-hidden="true">U</span>
+                    <strong id="profile-name" class="profile-name"></strong>
+                    <p class="field side-label" data-i18n="prof.avatar"></p>
+                    <div id="swatches" class="swatches" role="radiogroup" data-i18n-aria="prof.avatar"></div>
+
+                    <h2 class="panel-title side-title" data-i18n="prof.stats"></h2>
+                    <div id="profile-stats" class="mini-stats"></div>
+
+                    <button id="profile-logout" class="btn ghost block" type="button" data-i18n="menu.logout"></button>
+                </aside>
+
+                <div class="profile-main">
+                    <form id="profile-form" class="panel auth-form" novalidate>
+                        <h2 class="panel-title" data-i18n="prof.about"></h2>
+                        <p id="profile-notice" class="notice" role="status" aria-live="polite" hidden></p>
+                        <div class="field-group">
+                            <label class="field" for="prof-nick" data-i18n="prof.nick"></label>
+                            <input id="prof-nick" class="input" type="text" maxlength="20" autocomplete="nickname">
+                            <p class="hint" data-i18n="prof.nick.hint"></p>
+                        </div>
+                        <div class="row-2">
+                            <div class="field-group">
+                                <label class="field" for="prof-first" data-i18n="f.first"></label>
+                                <input id="prof-first" class="input" type="text" maxlength="30" autocomplete="given-name">
+                            </div>
+                            <div class="field-group">
+                                <label class="field" for="prof-last" data-i18n="f.last"></label>
+                                <input id="prof-last" class="input" type="text" maxlength="30" autocomplete="family-name">
+                            </div>
+                        </div>
+                        <button id="profile-save" class="btn primary" type="submit" data-i18n="prof.save"></button>
+                    </form>
+
+                    <div class="panel">
+                        <h2 class="panel-title" data-i18n="prof.account"></h2>
+                        <dl class="kv">
+                            <div id="acc-phone-row" class="kv-row" hidden><dt data-i18n="f.phone"></dt><dd id="acc-phone"></dd></div>
+                            <div id="acc-email-row" class="kv-row" hidden><dt data-i18n="prof.email"></dt><dd id="acc-email"></dd></div>
+                            <div class="kv-row"><dt data-i18n="prof.method"></dt><dd id="acc-method"></dd></div>
+                            <div class="kv-row"><dt data-i18n="prof.joined"></dt><dd id="acc-joined"></dd></div>
+                        </dl>
+                    </div>
+
+                    <form id="pass-form" class="panel auth-form" novalidate>
+                        <h2 class="panel-title" data-i18n="prof.pass.title"></h2>
+                        <p id="pass-google" class="notice info" data-i18n="prof.pass.google" hidden></p>
+                        <p id="pass-notice" class="notice" role="status" aria-live="polite" hidden></p>
+                        <div id="pass-fields" class="auth-form">
+                            <div class="field-group">
+                                <label class="field" for="pass-cur" data-i18n="prof.pass.cur"></label>
+                                <div class="pass-field">
+                                    <input id="pass-cur" class="input" type="password" autocomplete="current-password">
+                                    <button class="pass-toggle" type="button" data-target="pass-cur" aria-pressed="false"></button>
+                                </div>
+                            </div>
+                            <div class="field-group">
+                                <label class="field" for="pass-new" data-i18n="f.newpass"></label>
+                                <div class="pass-field">
+                                    <input id="pass-new" class="input" type="password" autocomplete="new-password" data-i18n-ph="ph.min8">
+                                    <button class="pass-toggle" type="button" data-target="pass-new" aria-pressed="false"></button>
+                                </div>
+                                <p class="hint" data-i18n="auth.hint.pass"></p>
+                            </div>
+                            <div class="field-group">
+                                <label class="field" for="pass-new2" data-i18n="f.newpass2"></label>
+                                <div class="pass-field">
+                                    <input id="pass-new2" class="input" type="password" autocomplete="new-password" data-i18n-ph="ph.repeat">
+                                    <button class="pass-toggle" type="button" data-target="pass-new2" aria-pressed="false"></button>
+                                </div>
+                            </div>
+                            <button id="pass-btn" class="btn primary" type="submit" data-i18n="prof.pass.btn"></button>
+                        </div>
+                    </form>
+                </div>
             </div>
         </section>
 

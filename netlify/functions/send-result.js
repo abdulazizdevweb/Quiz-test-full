@@ -22,14 +22,61 @@
 // Ism va telefon brauzerdan emas, Supabase tasdiqlagan ma'lumotdan olinadi.
 
 // To'g'ri javoblar kaliti (serverda turadi, ball shu yerda hisoblanadi).
-// js/main.js ichidagi savollar bilan bir xil bo'lishi shart:
-// id -> to'g'ri variant indeksi (0 = A, 1 = B, 2 = C, 3 = D)
+// js/questions.js o'zgarsa, shu buyruqni ishga tushiring: node tools/sync-answer-key.js
+// SYNC-START (bu qismni qo'lda o'zgartirmang: node tools/sync-answer-key.js)
+const MIX_SIZE = 10;
+const SUBJECT_NAMES = {"html":"HTML","css":"CSS","js":"JavaScript","python":"Python"};
 const ANSWER_KEY = {
-    c1: 3, c2: 2, c3: 0, c4: 0, c5: 1, c6: 3,
-    h1: 1, h2: 3, h3: 2, h4: 0, h5: 1,
-    s1: 3, s2: 0, s3: 2, s4: 1, s5: 3,
-    j1: 2, j2: 1, j3: 0, j4: 2
+    "html": {
+        "h1": 1,
+        "h2": 3,
+        "h3": 2,
+        "h4": 0,
+        "h5": 1,
+        "h6": 2,
+        "h7": 1,
+        "h8": 0,
+        "h9": 0,
+        "h10": 1
+    },
+    "css": {
+        "s1": 3,
+        "s2": 0,
+        "s3": 2,
+        "s4": 1,
+        "s5": 3,
+        "s6": 2,
+        "s7": 1,
+        "s8": 3,
+        "s9": 3,
+        "s10": 2
+    },
+    "js": {
+        "j1": 2,
+        "j2": 1,
+        "j3": 0,
+        "j4": 2,
+        "j5": 1,
+        "j6": 1,
+        "j7": 2,
+        "j8": 0,
+        "j9": 0,
+        "j10": 1
+    },
+    "python": {
+        "p1": 1,
+        "p2": 2,
+        "p3": 3,
+        "p4": 1,
+        "p5": 3,
+        "p6": 2,
+        "p7": 1,
+        "p8": 0,
+        "p9": 2,
+        "p10": 1
+    }
 };
+// SYNC-END
 
 const MIN_GAP_MS = 10000; // bir foydalanuvchi 10 soniyada bir martadan ko'p yubora olmaydi
 const lastSent = new Map();
@@ -150,10 +197,18 @@ exports.handler = async (event) => {
         return json(400, { ok: false, error: "Noto'g'ri so'rov" });
     }
 
-    // Javoblarni tekshirish: aynan kalitdagi barcha savollar, har biri bir marta
-    const keyIds = Object.keys(ANSWER_KEY);
+    // Fan va javoblarni tekshirish: oddiy testda fanning barcha savollari,
+    // aralash testda barcha fanlardan MIX_SIZE ta, har biri bir marta
+    const has = (obj, k) => Object.prototype.hasOwnProperty.call(obj, k);
+    const subject = data && data.subject;
+    if (typeof subject !== "string" || !has(SUBJECT_NAMES, subject)) {
+        return json(400, { ok: false, error: "Fan noto'g'ri" });
+    }
+    const key = subject === "mix" ? Object.assign({}, ...Object.values(ANSWER_KEY)) : ANSWER_KEY[subject] || {};
+    const total = subject === "mix" ? Math.min(MIX_SIZE, Object.keys(key).length) : Object.keys(key).length;
+
     const list = data.answers;
-    if (!Array.isArray(list) || list.length !== keyIds.length) {
+    if (!total || !Array.isArray(list) || list.length !== total) {
         return json(400, { ok: false, error: "Javoblar to'liq emas" });
     }
 
@@ -168,7 +223,7 @@ exports.handler = async (event) => {
 
         const ok =
             typeof id === "string" &&
-            Object.prototype.hasOwnProperty.call(ANSWER_KEY, id) &&
+            has(key, id) &&
             !seen.has(id) &&
             Number.isInteger(choice) && choice >= 0 && choice <= 3 &&
             Number.isFinite(sec) && sec >= 0 && sec <= 3600;
@@ -178,11 +233,10 @@ exports.handler = async (event) => {
         }
 
         seen.add(id);
-        if (choice === ANSWER_KEY[id]) score++;
+        if (choice === key[id]) score++;
         seconds += sec;
     }
 
-    const total = keyIds.length;
     const percent = Math.round((score / total) * 100);
     const date = new Date().toLocaleString("ru-RU", { timeZone: "Asia/Tashkent" });
     const who = describeUser(user);
@@ -192,6 +246,7 @@ exports.handler = async (event) => {
         "Yangi test natijasi",
         `Ism: ${who.name}`,
         who.contact,
+        `Fan: ${SUBJECT_NAMES[subject]}`,
         `Kirish usuli: ${who.via}`,
         `To'g'ri javoblar: ${score} / ${total} (${percent}%)`,
         `Umumiy vaqt: ${formatTime(seconds)}`,

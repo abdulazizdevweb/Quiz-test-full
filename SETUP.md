@@ -1,4 +1,4 @@
-# quiz.dev: kirish tizimini sozlash
+# quiz.dev: loyihani sozlash
 
 **Fayllar tuzilmasi** (papka nomlari aynan shunday, kichik harflar bilan):
 
@@ -7,10 +7,15 @@ quiz/
 ├── index.html
 ├── css/main.css
 ├── js/config.js        <- bu yerga Supabase URL va anon kalit yoziladi
+├── js/i18n.js          <- interfeys matnlari (uz / ru / en)
+├── js/questions.js     <- fanlar va savollar
 ├── js/auth.js
+├── js/history.js       <- natijalar tarixi
 ├── js/main.js
 ├── netlify/functions/send-result.js
 ├── netlify/functions/send-sms-hook.js
+├── supabase/quiz_results.sql
+├── tools/sync-answer-key.js
 ├── netlify.toml
 ├── .gitignore
 └── .env.example        <- faqat kompyuterda sinash uchun namuna
@@ -45,6 +50,13 @@ Ularni yozing:
 2. Netlify'ga (4-bo'limdagi jadval bo'yicha): `SUPABASE_URL` va `SUPABASE_ANON_KEY`.
 
 > `service_role` yoki `secret` kalitni hech qachon kodga yozmang va hech kimga bermang.
+
+## 2b. Natijalar tarixi jadvali
+Supabase: **SQL Editor → New query**. `supabase/quiz_results.sql` faylidagi hamma matnni qo'ying va **Run** bosing.
+
+Bu qadam bajarilmasa ham sayt ishlaydi, lekin tarix faqat o'sha qurilmaning brauzerida saqlanadi.
+
+Eslatma: tarix foydalanuvchining shaxsiy daftari. Uni brauzer yozadi, shuning uchun bilimdon foydalanuvchi o'z tarixiga soxta ball qo'shishi mumkin. Reyting yoki imtihon uchun ishlatmang. Telegramga boradigan ball esa serverda hisoblanadi.
 
 ## 3. Sayt manzillarini ruxsat etish
 Supabase: **Authentication → URL Configuration**
@@ -111,12 +123,14 @@ Kiritgach: **Deploys → Trigger deploy → Deploy site**.
 2. **Chiqish**, so'ng **Kirish** (telefon + parol).
 3. **Parolni unutdingizmi?** → telefon → SMS kod → yangi parol → yangi parol bilan kirish.
 4. **Google orqali kirish**.
-5. Testni yeching va **Telegram botga yuborish** ni bosing: xabarda ism va telefon (yoki email) bo'ladi.
+5. Fan kartasini tanlab testni yeching va **Telegram botga yuborish** ni bosing: xabarda ism, telefon (yoki email) va fan bo'ladi.
+6. **Tarix** da natija sana bilan chiqadi.
+7. **Sozlamalar** da til va mavzuni, o'ng yuqoridagi **Profil** da nik nom va parolni o'zgartirib ko'ring.
 
 ## Xavfsizlik va xarajat
 - SMS pullik. Supabase: **Authentication → Rate Limits** da soatiga yuboriladigan SMS sonini kamaytiring.
 - Bitta odam telefon va Google bilan alohida ikkita hisob ochishi mumkin, ular bir-biriga bog'lanmaydi.
-- Savol yoki to'g'ri javobni o'zgartirsangiz, `netlify/functions/send-result.js` dagi `ANSWER_KEY` ni ham yangilang.
+- Savol yoki to'g'ri javobni `js/questions.js` da o'zgartirsangiz, `node tools/sync-answer-key.js` ni ishga tushiring.
 
 ## 9. Kompyuterda sinash (ixtiyoriy)
 Oddiy Live Server Netlify funksiyalarini ishga tushirmaydi. Natijani Telegramga yuborishni joylashdan oldin sinash uchun:
