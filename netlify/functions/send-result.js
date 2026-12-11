@@ -121,6 +121,12 @@ function describeUser(user) {
     const email = clean(user.email, 80);
     const provider = clean(user.app_metadata && user.app_metadata.provider, 20);
 
+    const app = user.app_metadata || {};
+    if (app.telegram_id) {
+        const handle = app.telegram_username ? `@${clean(app.telegram_username, 40)}` : `ID ${clean(app.telegram_id, 20)}`;
+        return { name, contact: `Telegram: ${handle}`, via: "Telegram" };
+    }
+
     const contact = phone ? `Telefon: ${phone}` : email ? `Email: ${email}` : "Aloqa: yo'q";
     const via = provider === "google" ? "Google" : provider === "phone" ? "Telefon" : provider || "-";
     return { name, contact, via };

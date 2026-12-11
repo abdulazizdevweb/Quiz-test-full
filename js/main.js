@@ -228,7 +228,8 @@
             const name = window.Auth.displayName(user);
             $("user-name").textContent = name;
             $("menu-name").textContent = name;
-            $("menu-sub").textContent = user.phone ? formatPhone(user.phone) : user.email || "";
+            const tg = window.Auth.telegram(user);
+            $("menu-sub").textContent = tg ? tg.label : user.phone ? formatPhone(user.phone) : user.email || "";
             paintAvatar($("avatar"), user);
         }
     }
@@ -806,11 +807,14 @@
         const phone = formatPhone(user.phone);
         $("acc-phone-row").hidden = !phone;
         $("acc-phone").textContent = phone;
-        $("acc-email-row").hidden = !user.email;
+        const tg = window.Auth.telegram(user);
+        $("acc-email-row").hidden = Boolean(tg) || !user.email;
         $("acc-email").textContent = user.email || "";
 
         const provider = window.Auth.provider(user);
-        $("acc-method").textContent = window.Auth.hasPassword(user)
+        $("acc-method").textContent = tg
+            ? `${t("prof.method.telegram")} (${tg.label})`
+            : window.Auth.hasPassword(user)
             ? t("prof.method.phone")
             : provider === "google"
               ? t("prof.method.google")
@@ -848,6 +852,8 @@
         const canChange = window.Auth.hasPassword(user);
         $("pass-fields").hidden = !canChange;
         $("pass-google").hidden = canChange;
+        $("pass-google").dataset.i18n = window.Auth.telegram(user) ? "prof.pass.telegram" : "prof.pass.google";
+        $("pass-google").textContent = t($("pass-google").dataset.i18n);
     }
 
     async function saveProfile(e) {

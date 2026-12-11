@@ -43,7 +43,9 @@
         register: { form: "register-form", tabs: true, focus: "reg-first" },
         verify: { form: "verify-form", tabs: false, focus: "verify-code" },
         forgot: { form: "forgot-form", tabs: false, focus: "forgot-phone" },
-        reset: { form: "reset-form", tabs: false, focus: "reset-code" }
+        reset: { form: "reset-form", tabs: false, focus: "reset-code" },
+        telegram: { form: "telegram-form", tabs: false, focus: "tg-who" },
+        tgcode: { form: "tgcode-form", tabs: false, focus: "tg-code" }
     };
 
     function paintPanelTexts(name) {
@@ -190,6 +192,8 @@
         if (nick) return nick;
         const full = fullName(user);
         if (full) return full;
+        const tg = telegram(user);
+        if (tg) return tg.label;
         if (user && user.phone) return `+${String(user.phone).replace(/^\+/, "")}`;
         if (user && user.email) return user.email;
         return t("user.fallback");
@@ -226,6 +230,13 @@
 
     function provider(user) {
         return (user && user.app_metadata && user.app_metadata.provider) || "";
+    }
+
+    // Telegram orqali ochilgan hisobmi? (app_metadata'ni faqat server yozadi)
+    function telegram(user) {
+        const m = (user && user.app_metadata) || {};
+        if (!m.telegram_id) return null;
+        return { id: m.telegram_id, label: m.telegram_username ? `@${m.telegram_username}` : `ID ${m.telegram_id}` };
     }
 
     // ---------- Sessiya va hodisalar ----------
@@ -306,6 +317,7 @@
         avatarColor,
         hasPassword,
         provider,
+        telegram,
         isValidName: (v) => NAME_RE.test(v),
         isValidNick: (v) => NICK_RE.test(v),
         AVATAR_COLORS
@@ -452,6 +464,116 @@
         }
     }
 
+    // ---------- Telegram ----------
+    const TG_ENDPOINT = "/.netlify/functions/telegram-auth";
+    let tgWho = "";
+    let tgBot = "";
+
+    function paintBotLink() {
+        const link = $("tg-bot-link");
+        link.hidden = !tgBot;
+        if (!tgBot) return;
+        link.href = `https://t.me/${tgBot}?start=login`;
+        link.textContent = t("tg.open", { bot: tgBot });
+    }
+
+    async function openTelegram() {
+        showPanel("telegram");
+        if (tgBot) return;
+        try {
+            const data = await (await fetch(TG_ENDPOINT)).json();
+            tgBot = (data && data.bot) || "";
+            paintBotLink();
+        } catch (e) {
+            // havola chiqmaydi, xato kod yuborishda ko'rsatiladi
+        }
+    }
+
+    // Muvaffaqiyatda javobni qaytaradi, aks holda xabar ko'rsatib null qaytaradi
+    async function callTelegram(payload) {
+        const res = await fetch(TG_ENDPOINT, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload)
+        });
+        const data = await res.json().catch(() => null);
+        if (res.ok && data && data.ok) return data;
+
+        if (data && data.bot) {
+            tgBot = data.bot;
+            paintBotLink();
+        }
+        const keys = { who: "tg.e.who", not_started: "tg.e.start", rate: "err.rate", code: "err.code" };
+        setNotice((data && keys[data.reason]) || "tg.e.server", "error");
+        return null;
+    }
+
+    function showCodePanel() {
+        showPanel("tgcode", true);
+        $("tg-code").value = "";
+        $("tg-code").focus();
+        setNotice("tg.sent", "success");
+        startResendCountdown($("tg-resend"));
+    }
+
+    async function handleTelegramSend(e) {
+        e.preventDefault();
+        if (busy) return;
+        const who = $("tg-who").value.trim();
+        if (!who) return setNotice("tg.e.who", "error");
+
+        setNotice("");
+        setBusy("tg-send-btn", true, "auth.busy.send");
+        try {
+            if (await callTelegram({ action: "send", who })) {
+                tgWho = who;
+                showCodePanel();
+            }
+        } catch (err) {
+            showError(err);
+        } finally {
+            setBusy("tg-send-btn", false);
+        }
+    }
+
+    async function handleTelegramResend() {
+        if (busy) return;
+        const btn = $("tg-resend");
+        btn.disabled = true;
+        busy = true;
+        try {
+            if (await callTelegram({ action: "send", who: tgWho })) showCodePanel();
+            else btn.disabled = false;
+        } catch (err) {
+            showError(err);
+            btn.disabled = false;
+        } finally {
+            busy = false;
+        }
+    }
+
+    async function handleTelegramVerify(e) {
+        e.preventDefault();
+        if (busy) return;
+        const code = $("tg-code").value.replace(/\D/g, "");
+        if (code.length !== 6) return setNotice("auth.e.code", "error");
+
+        setNotice("");
+        setBusy("tg-verify-btn", true, "auth.busy.verify");
+        try {
+            const result = await callTelegram({ action: "verify", who: tgWho, code });
+            if (!result) return;
+            const { data, error } = await sb.auth.verifyOtp({ token_hash: result.token_hash, type: "magiclink" });
+            if (error) throw error;
+            clearInterval(resendTimer);
+            applySession(data && data.session);
+        } catch (err) {
+            showError(err);
+        } finally {
+            setBusy("tg-verify-btn", false);
+        }
+    }
+
     // ---------- Parolni tiklash ----------
     async function handleForgot(e) {
         e.preventDefault();
@@ -583,7 +705,7 @@
         ["login-phone", "reg-phone", "forgot-phone"].forEach((id) => {
             $(id).addEventListener("input", () => formatPhoneInput($(id)));
         });
-        ["verify-code", "reset-code"].forEach((id) => {
+        ["verify-code", "reset-code", "tg-code"].forEach((id) => {
             $(id).addEventListener("input", () => {
                 $(id).value = $(id).value.replace(/\D/g, "").slice(0, 6);
             });
@@ -604,6 +726,7 @@
             paintPanelTexts(currentPanel);
             paintNotice();
             syncToggles();
+            paintBotLink();
         });
 
         $("tab-login").addEventListener("click", () => showPanel("login"));
@@ -628,6 +751,16 @@
         $("forgot-form").addEventListener("submit", handleForgot);
         $("reset-form").addEventListener("submit", handleReset);
         $("google-btn").addEventListener("click", handleGoogle);
+
+        $("telegram-btn").addEventListener("click", openTelegram);
+        $("telegram-form").addEventListener("submit", handleTelegramSend);
+        $("tgcode-form").addEventListener("submit", handleTelegramVerify);
+        $("tg-resend").addEventListener("click", handleTelegramResend);
+        $("tg-back").addEventListener("click", () => showPanel("login"));
+        $("tgcode-back").addEventListener("click", () => {
+            clearInterval(resendTimer);
+            showPanel("telegram");
+        });
     }
 
     // ---------- Ishga tushirish ----------
@@ -640,7 +773,7 @@
         if (!configured || !sdkReady) {
             setNotice(configured ? "auth.nosdk" : "auth.noconfig", "error");
             document
-                .querySelectorAll("#auth-screen button[type=submit], #google-btn")
+                .querySelectorAll("#auth-screen button[type=submit], #google-btn, #telegram-btn")
                 .forEach((btn) => (btn.disabled = true));
             emit("auth:logout");
             return;

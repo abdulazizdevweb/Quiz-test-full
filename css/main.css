@@ -1003,3 +1003,11 @@ h2 {
 .panel-title {
     font-weight: 700;
 }
+
+/* ---------- Telegram orqali kirish ---------- */
+.oauth-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+a.link { text-decoration: underline; }
+
+@media (max-width: 520px) {
+    .oauth-row { grid-template-columns: 1fr; }
+}

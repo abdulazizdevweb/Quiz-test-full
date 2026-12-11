@@ -254,6 +254,24 @@
         "err.generic": ["Xatolik: {msg}", "Ошибка: {msg}", "Error: {msg}"],
         "err.unknown": ["noma'lum xato", "неизвестная ошибка", "unknown error"],
 
+        // ----- Telegram orqali kirish -----
+        "auth.telegram": ["Telegram orqali kirish", "Войти через Telegram", "Continue with Telegram"],
+        "auth.title.telegram": ["Telegram orqali kirish", "Вход через Telegram", "Log in with Telegram"],
+        "auth.sub.telegram": ["Username yoki ID yozing, kod Telegramga keladi.", "Введите username или ID, код придёт в Telegram.", "Enter your username or ID and we will send a code to Telegram."],
+        "auth.title.tgcode": ["Kodni tasdiqlash", "Подтверждение кода", "Confirm the code"],
+        "auth.sub.tgcode": ["Telegramga kelgan 6 xonali kodni kiriting.", "Введите 6-значный код из Telegram.", "Enter the 6-digit code from Telegram."],
+        "tg.start": ["Birinchi marta bo'lsa, avval botda Start tugmasini bosing.", "В первый раз сначала нажмите Start в боте.", "First time? Press Start in the bot first."],
+        "tg.open": ["Botni ochish: @{bot}", "Открыть бота: @{bot}", "Open the bot: @{bot}"],
+        "tg.who": ["Telegram username yoki ID", "Username или ID в Telegram", "Telegram username or ID"],
+        "tg.send": ["Kod yuborish", "Отправить код", "Send code"],
+        "tg.code": ["Telegram kodi", "Код из Telegram", "Telegram code"],
+        "tg.sent": ["Kod Telegramingizga yuborildi.", "Код отправлен в ваш Telegram.", "The code was sent to your Telegram."],
+        "tg.e.who": ["Username (masalan @ali_dev) yoki raqamli ID yozing.", "Введите username (например @ali_dev) или числовой ID.", "Enter a username (like @ali_dev) or a numeric ID."],
+        "tg.e.start": ["Bot sizga yoza olmayapti. Avval botni ochib, Start bosing.", "Бот не может вам написать. Откройте бота и нажмите Start.", "The bot cannot message you. Open the bot and press Start."],
+        "tg.e.server": ["Telegram orqali kirish hozir ishlamayapti. Keyinroq urinib ko'ring.", "Вход через Telegram сейчас не работает. Попробуйте позже.", "Telegram sign-in is not available right now. Try again later."],
+        "prof.method.telegram": ["Telegram", "Telegram", "Telegram"],
+        "prof.pass.telegram": ["Siz Telegram orqali kirgansiz, bu hisobda parol yo'q.", "Вы вошли через Telegram, у этого аккаунта нет пароля.", "You signed in with Telegram, so this account has no password."],
+
         // ----- Boshqaruv paneli -----
         "dash.hello": ["Salom, {name}", "Привет, {name}", "Hi, {name}"],
         "dash.sub": ["Qaysi fandan test yechamiz?", "По какому предмету пройдём тест?", "Which subject do you want to practise?"],
