@@ -1,3 +1,12 @@
+# Maxfiy kalitlar GitHub'ga chiqmasin
 .env
+.env.*
+!.env.example
+
+# Netlify CLI va Node
 .netlify/
 node_modules/
+
+# Tizim fayllari
+.DS_Store
+Thumbs.db

@@ -5,6 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="color-scheme" content="dark light">
     <meta name="theme-color" content="#0b1020">
+    <link rel="icon" type="image/svg+xml" href="img/logo.svg">
+    <link rel="apple-touch-icon" href="img/apple-touch-icon.png">
     <title>quiz.dev | Bilimingizni sinab ko'ring</title>
     <!-- Mavzu va til sahifa chizilishidan oldin qo'llanadi (yonib ketmasligi uchun) -->
     <script>
@@ -35,7 +37,8 @@
     <header id="topbar" class="topbar">
         <div class="topbar-in">
             <button id="brand" class="brand" type="button" aria-label="quiz.dev">
-                <span class="brand-mark">&lt;/&gt;</span> Quiz<span class="brand-dot">.</span>dev
+                <img class="brand-logo" src="img/logo.svg" alt="" width="30" height="30">
+                <span class="brand-text">quiz<span class="brand-dot">.dev</span></span>
             </button>
 
             <nav id="main-nav" class="nav" data-i18n-aria="nav.label" hidden>
@@ -86,6 +89,7 @@
         <section id="boot-screen" class="card">
             <div class="term-bar"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span class="term-title">~/quiz/boot</span></div>
             <div class="term-body">
+                <img class="logo-card" src="img/logo.svg" alt="" width="52" height="52">
                 <p class="boot"><span id="boot-text" data-i18n="boot.text"></span><span class="cursor" aria-hidden="true"></span></p>
             </div>
         </section>
@@ -176,6 +180,7 @@
                 <button class="btn primary" type="button" data-open-auth="register" data-i18n="land.cta.start"></button>
             </section>
 
+            <img class="logo-footer" src="img/logo.svg" alt="quiz.dev" width="32" height="32">
             <footer class="site-footer" data-i18n="land.footer"></footer>
         </section>
 
@@ -184,6 +189,7 @@
             <div class="term-bar"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span class="term-title">~/quiz/auth</span></div>
             <div class="term-body">
                 <button id="auth-home" class="link back-link" type="button" data-i18n="auth.home"></button>
+                <img class="logo-card" src="img/logo.svg" alt="" width="52" height="52">
                 <h1 id="auth-title">Hisobga kirish</h1>
                 <p id="auth-sub" class="lead"></p>
 
@@ -403,6 +409,7 @@
         <section id="result-screen" class="card" hidden>
             <div class="term-bar"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span id="result-title" class="term-title">~/quiz/result</span></div>
             <div class="term-body">
+                <img class="logo-card small" src="img/logo.svg" alt="" width="40" height="40">
                 <h1 data-i18n="res.title"></h1>
                 <div class="summary">
                     <div class="stat">

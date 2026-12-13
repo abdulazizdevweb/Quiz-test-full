@@ -1011,3 +1011,21 @@ a.link { text-decoration: underline; }
 @media (max-width: 520px) {
     .oauth-row { grid-template-columns: 1fr; }
 }
+
+/* ============================================================
+   Logo (quiz.dev)
+   ============================================================ */
+.brand { display: inline-flex; align-items: center; gap: 10px; }
+.brand-logo { display: block; width: 30px; height: 30px; border-radius: 8px; }
+.brand-text { font-size: 1.15rem; font-weight: 600; letter-spacing: -0.01em; }
+.brand-dot { color: var(--accent); }
+
+.logo-card { display: block; width: 52px; height: 52px; margin: 0 0 16px; border-radius: 13px; }
+.logo-card.small { width: 40px; height: 40px; border-radius: 10px; margin-bottom: 12px; }
+
+.logo-footer { display: block; width: 32px; height: 32px; margin: 36px auto 10px; border-radius: 8px; opacity: 0.9; }
+.logo-footer + .site-footer { margin-top: 0; }
+
+@media (max-width: 480px) {
+    .brand-text { display: none; }
+}
