@@ -156,6 +156,12 @@
         el.hidden = false;
     }
 
+    // Tugma ishlayotganda aylanuvchi belgi ko'rsatadi (yuklanish holati)
+    function setLoading(btn, on) {
+        btn.classList.toggle("loading", on);
+        btn.setAttribute("aria-busy", String(on));
+    }
+
     function makeEl(tag, className, text) {
         const el = document.createElement(tag);
         if (className) el.className = className;
@@ -319,6 +325,7 @@
         $("dash-title").textContent = t("dash.hello", { name: window.Auth.shortName(user) });
         $("dash-sub").textContent = t("dash.sub");
         renderStats($("dash-stats"), history && history.items);
+        setNote("dash-notice", history && history.error ? t("hist.error") : "", "info");
 
         const grid = $("subject-grid");
         grid.innerHTML = "";
@@ -369,7 +376,6 @@
         finalStats = null;
 
         showScreen("quiz");
-        $("quiz-title").textContent = `~/quiz/${subjectId}`;
         renderQuestion();
     }
 
@@ -399,6 +405,7 @@
         });
 
         $("next-btn").disabled = true;
+        $("pick-hint").hidden = false;
         paintNextLabel();
 
         startTime = performance.now();
@@ -417,6 +424,7 @@
             btn.classList.toggle("selected", Number(btn.dataset.index) === index);
         });
         $("next-btn").disabled = false;
+        $("pick-hint").hidden = true;
     }
 
     function nextQuestion() {
@@ -447,7 +455,6 @@
         };
 
         showScreen("result");
-        $("result-title").textContent = `~/quiz/${quizSubject}/result`;
         resetSendUi();
         fillResult();
         renderReview($("review"), order.map((q, i) => ({ q, choice: answers[i], seconds: times[i] })));
@@ -551,6 +558,7 @@
         sending = true;
         delete status.dataset.error;
         btn.disabled = true;
+        setLoading(btn, true);
         btn.textContent = t("res.sending");
         status.textContent = t("res.sending.status");
 
@@ -589,7 +597,7 @@
             }
 
             if (!res.ok || !data || !data.ok) {
-                throw new Error((data && data.error) || t("send.e.code", { code: res.status }));
+                throw new Error(res.status === 429 ? t("send.e.wait") : t("send.e.server"));
             }
 
             if (run !== runId) return;
@@ -601,8 +609,10 @@
             btn.disabled = false;
             btn.textContent = t("res.resend");
             status.dataset.error = "1";
-            status.textContent = t("res.fail", { msg: err.message });
+            const msg = err instanceof TypeError ? t("send.e.network") : err.message;
+            status.textContent = t("res.fail", { msg });
         } finally {
+            setLoading(btn, false);
             if (run === runId) sending = false;
         }
     }
@@ -686,7 +696,10 @@
 
         if (!history) {
             renderStats($("history-stats"), null, { withTime: true });
-            list.appendChild(makeEl("li", "loading", t("hist.loading")));
+            const loadingRow = makeEl("li", "loading");
+            loadingRow.setAttribute("role", "status");
+            loadingRow.append(makeEl("span", "spinner"), makeEl("span", "", t("hist.loading")));
+            list.appendChild(loadingRow);
             ensureHistory();
             return;
         }
@@ -881,6 +894,7 @@
         profileBusy = true;
         const btn = $("profile-save");
         btn.disabled = true;
+        setLoading(btn, true);
         btn.textContent = t("prof.saving");
         try {
             await window.Auth.updateProfile(data);
@@ -890,6 +904,7 @@
         } finally {
             profileBusy = false;
             btn.disabled = false;
+            setLoading(btn, false);
             btn.textContent = t("prof.save");
         }
     }
@@ -911,6 +926,7 @@
         profileBusy = true;
         const btn = $("pass-btn");
         btn.disabled = true;
+        setLoading(btn, true);
         btn.textContent = t("prof.pass.busy");
         try {
             await window.Auth.changePassword(current, next);
@@ -921,6 +937,7 @@
         } finally {
             profileBusy = false;
             btn.disabled = false;
+            setLoading(btn, false);
             btn.textContent = t("prof.pass.btn");
         }
     }
@@ -1068,6 +1085,8 @@
             const text = $("boot-text");
             text.removeAttribute("data-i18n");
             text.textContent = t("boot.fail");
+            const spin = document.querySelector("#boot-screen .spinner");
+            if (spin) spin.hidden = true;
         }
     }, 10000);
 })();

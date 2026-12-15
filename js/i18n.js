@@ -18,8 +18,8 @@
         "meta.title": ["quiz.dev | Bilimingizni sinab ko'ring", "quiz.dev | Проверьте свои знания", "quiz.dev | Test your knowledge"],
 
         // ----- Umumiy -----
-        "boot.text": ["$ sessiya tekshirilmoqda", "$ проверяем сессию", "$ checking session"],
-        "boot.fail": ["$ yuklanmadi. Internetni tekshirib, sahifani yangilang.", "$ не загрузилось. Проверьте интернет и обновите страницу.", "$ failed to load. Check your connection and reload the page."],
+        "boot.text": ["Yuklanmoqda...", "Загрузка...", "Loading..."],
+        "boot.fail": ["Yuklanmadi. Internetni tekshirib, sahifani yangilang.", "Не загрузилось. Проверьте интернет и обновите страницу.", "Failed to load. Check your connection and reload the page."],
         "nav.label": ["Asosiy menyu", "Главное меню", "Main menu"],
         "nav.tests": ["Testlar", "Тесты", "Tests"],
         "nav.history": ["Tarix", "История", "History"],
@@ -48,11 +48,7 @@
             "Проверьте знания: HTML, CSS, JavaScript и Python",
             "Test what you know: HTML, CSS, JavaScript and Python"
         ],
-        "land.lead": [
-            "quiz.dev — veb-dasturlash asoslari bo'yicha qisqa testlar. Fanni tanlang, savollarga javob bering va har bir javob bo'yicha tahlilni ko'ring.",
-            "quiz.dev — короткие тесты по основам веб-разработки. Выберите предмет, ответьте на вопросы и посмотрите разбор по каждому ответу.",
-            "quiz.dev offers short quizzes on web development basics. Pick a subject, answer the questions and review every answer."
-        ],
+        "land.lead": ["Veb-dasturlash asoslari bo'yicha qisqa testlar. Fanni tanlang, savollarga javob bering va xatolaringizni ko'ring.", "Короткие тесты по основам веб-разработки. Выберите предмет, ответьте на вопросы и посмотрите свои ошибки.", "Short quizzes on web development basics. Pick a subject, answer the questions and see your mistakes."],
         "land.cta.start": ["Bepul boshlash", "Начать бесплатно", "Start for free"],
         "land.cta.login": ["Hisobim bor", "У меня есть аккаунт", "I have an account"],
         "land.note": [
@@ -251,7 +247,7 @@
         "err.phoneoff": ["Telefon orqali kirish serverda yoqilmagan (Supabase sozlamasini tekshiring).", "Вход по телефону не включён на сервере (проверьте настройки Supabase).", "Phone sign-in is turned off on the server (check the Supabase settings)."],
         "err.network": ["Internetga ulanib bo'lmadi. Aloqani tekshiring.", "Нет подключения к интернету. Проверьте связь.", "Could not reach the internet. Check your connection."],
         "err.sms": ["SMS yuborib bo'lmadi. Keyinroq qayta urinib ko'ring.", "Не удалось отправить SMS. Попробуйте позже.", "Could not send the SMS. Please try again later."],
-        "err.generic": ["Xatolik: {msg}", "Ошибка: {msg}", "Error: {msg}"],
+        "err.generic": ["Nimadir xato ketdi. Qayta urinib ko'ring.", "Что-то пошло не так. Попробуйте ещё раз.", "Something went wrong. Please try again."],
         "err.unknown": ["noma'lum xato", "неизвестная ошибка", "unknown error"],
 
         // ----- Telegram orqali kirish -----
@@ -288,6 +284,7 @@
             "If you leave, your answers will not be saved. Leave the quiz?"
         ],
         "quiz.next": ["Keyingisi", "Далее", "Next"],
+        "quiz.pick": ["Davom etish uchun javobni tanlang.", "Выберите ответ, чтобы продолжить.", "Pick an answer to continue."],
         "quiz.finish": ["Yakunlash", "Завершить", "Finish"],
 
         // ----- Natija -----
@@ -313,7 +310,7 @@
         "res.sent": ["Yuborildi", "Отправлено", "Sent"],
         "res.sent.status": ["Natija Telegram botga yuborildi.", "Результат отправлен в Telegram-бот.", "The result was sent to the Telegram bot."],
         "res.resend": ["Qayta yuborish", "Отправить снова", "Send again"],
-        "res.fail": ["Yuborib bo'lmadi: {msg}", "Не удалось отправить: {msg}", "Could not send: {msg}"],
+        "res.fail": ["Natijani yuborib bo'lmadi. {msg}", "Не удалось отправить результат. {msg}", "Could not send the result. {msg}"],
         "res.retry": ["Qayta urinish", "Попробовать снова", "Try again"],
         "res.subjects": ["Boshqa fan tanlash", "Выбрать другой предмет", "Pick another subject"],
         "res.history": ["Tarixni ko'rish", "Открыть историю", "Open history"],
@@ -324,6 +321,9 @@
             "server function not found (it does not run on Live Server, only on Netlify or with 'netlify dev')"
         ],
         "send.e.401": ["sessiya tugagan, chiqib qaytadan kiring", "сессия истекла, выйдите и войдите снова", "session expired, log out and log in again"],
+        "send.e.wait": ["Biroz kutib, qayta urinib ko'ring.", "Подождите немного и повторите.", "Wait a moment and try again."],
+        "send.e.network": ["Internetga ulanib bo'lmadi. Aloqani tekshirib, qayta urinib ko'ring.", "Нет подключения к интернету. Проверьте связь и повторите.", "Could not reach the internet. Check your connection and try again."],
+        "send.e.server": ["Server natijani qabul qilmadi. Keyinroq qayta urinib ko'ring.", "Сервер не принял результат. Попробуйте позже.", "The server did not accept the result. Please try again later."],
         "send.e.code": ["xato kodi {code}", "код ошибки {code}", "error code {code}"],
         "review.yours": ["Sizning javobingiz", "Ваш ответ", "Your answer"],
         "review.right": ["To'g'ri javob", "Правильный ответ", "Correct answer"],

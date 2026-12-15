@@ -6,6 +6,7 @@
 quiz/
 ├── index.html
 ├── css/main.css
+├── img/logo.svg
 ├── js/config.js        <- bu yerga Supabase URL va anon kalit yoziladi
 ├── js/i18n.js          <- interfeys matnlari (uz / ru / en)
 ├── js/questions.js     <- fanlar va savollar
