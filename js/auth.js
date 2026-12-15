@@ -156,7 +156,8 @@
         if (msg.includes("phone") && msg.includes("disabled")) return ["err.phoneoff"];
         if (msg.includes("failed to fetch") || msg.includes("network")) return ["err.network"];
         if (msg.includes("sms") || msg.includes("hook")) return ["err.sms"];
-        return ["err.generic", { msg: rawMsg || t("err.unknown") }];
+        console.error("[quiz.dev] xato:", rawMsg || err);
+        return ["err.generic"];
     }
 
     function humanError(err) {
