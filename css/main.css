@@ -696,3 +696,50 @@ a.link { text-decoration: underline; }
 @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { transition: none !important; animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; }
 }
+
+/* ============================================================
+   Minimal dizayn qatlami (yuqoridagi stillarni ustidan yozadi).
+   Eski ko'rinishga qaytish uchun shu blokni o'chirish kifoya.
+   ============================================================ */
+:root { --radius: 14px; --radius-sm: 10px; --line: #232b55; --shadow: none; }
+:root[data-theme="light"] { --line: #dde1f2; --shadow: none; }
+.topbar { border-bottom-color: var(--line); }
+.select, .topbar .icon-btn { background: transparent; border-color: transparent; }
+.select option { background: var(--surface); }
+.select:hover, .topbar .icon-btn:hover { border-color: var(--line); }
+h1 { letter-spacing: -0.02em; }
+.card, .panel { box-shadow: none; }
+
+/* Bosh sahifa: bitta asosiy harakat */
+body:has(.app[data-screen="landing"]) #top-register { display: none; }
+.hero .hero-cta .secondary { display: none; }
+.facts, .logo-footer, .mock-foot { display: none; }
+.hero-title { font-size: clamp(2rem, 4.5vw, 2.75rem); line-height: 1.15; }
+.hero-lead { line-height: 1.6; }
+.section { margin-top: 72px; }
+.section-title { font-size: 1.375rem; }
+
+/* Namuna test: to'g'ri javob yashil */
+.mock-opts li.on { border-color: var(--good); background: var(--good-soft); }
+.mock-opts li.on::after { content: "✓"; margin-left: auto; font-weight: 700; color: var(--good); }
+.mock-meta::after { content: ""; }
+.mock-q { padding-top: var(--s2); border-top: 3px solid; border-image: linear-gradient(90deg, var(--accent) 30%, var(--line) 30%) 1; }
+
+/* Qanday ishlaydi: ixcham, qutisiz */
+.steps li { padding: var(--s2) 0 0; background: none; border: 0; border-top: 1px solid var(--line); border-radius: 0; }
+
+/* Savollar: ajratgich chiziqlar va + belgisi */
+.faq { max-width: 760px; gap: 0; }
+.faq details { padding: 0; background: none; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; }
+.faq summary { justify-content: space-between; gap: var(--s2); list-style: none; }
+.faq summary::-webkit-details-marker { display: none; }
+.faq summary::after { content: "+"; font-size: 1.5rem; font-weight: 400; color: var(--accent); }
+.faq details[open] summary::after { content: "−"; }
+
+.final-cta { margin-top: 72px; border-color: transparent; }
+.site-footer { margin-top: var(--s5); padding-top: var(--s3); border-top: 1px solid var(--line); }
+
+@media (min-width: 900px) {
+    .app[data-screen="landing"] { padding-top: var(--s5); }
+    .app[data-screen="landing"] .chip-grid { grid-template-columns: repeat(4, 1fr); }
+}
