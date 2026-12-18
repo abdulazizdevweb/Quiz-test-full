@@ -28,6 +28,7 @@
     <script src="js/i18n.js" defer></script>
     <script src="js/questions.js" defer></script>
     <script src="js/auth.js" defer></script>
+    <script src="js/telegram-form.js" defer></script>
     <script src="js/history.js" defer></script>
     <script src="js/main.js" defer></script>
 </head>
@@ -303,9 +304,22 @@
                         <span data-i18n="tg.start"></span>
                         <a id="tg-bot-link" class="link" target="_blank" rel="noopener" hidden></a>
                     </p>
+                    <p class="hint" data-tgf="choose"></p>
+                    <!-- Tanlangan usul qiymati shu yerga yoziladi (js/telegram-form.js) -->
+                    <input id="tg-who" type="hidden" value="">
                     <div class="field-group">
-                        <label class="field" for="tg-who" data-i18n="tg.who"></label>
-                        <input id="tg-who" class="input" type="text" maxlength="40" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="@username / 123456789 / +998901234567">
+                        <label class="field" for="tg-username" data-i18n="tg.who"></label>
+                        <input id="tg-username" class="input" type="text" maxlength="40" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="@username / 123456789">
+                    </div>
+                    <div class="divider"><span data-i18n="auth.or"></span></div>
+                    <div class="field-group">
+                        <label class="field" for="tg-phone" data-tgf="phoneLabel"></label>
+                        <div class="phone-field">
+                            <span class="prefix">+998</span>
+                            <input id="tg-phone" class="input" type="tel" inputmode="numeric" autocomplete="tel-national" placeholder="90 123 45 67">
+                        </div>
+                        <p class="hint" data-tgf="phoneHint"></p>
+                        <p id="tg-phone-err" class="hint" role="alert" style="color: var(--danger, #ef6b6b)" hidden></p>
                     </div>
                     <button id="tg-send-btn" class="btn primary block" type="submit" data-i18n="tg.send"></button>
                     <div class="row-links">
@@ -315,6 +329,12 @@
 
                 <!-- 7) Telegram: kodni tasdiqlash -->
                 <form id="tgcode-form" class="auth-form" novalidate hidden>
+                    <div id="tg-phone-steps" class="notice info" hidden>
+                        <strong data-tgf="stepsTitle"></strong><br>
+                        <span data-tgf="step1"></span> <a id="tg-open-bot" class="link" target="_blank" rel="noopener" hidden></a><br>
+                        <span data-tgf="step2"></span><br>
+                        <span data-tgf="step3"></span>
+                    </div>
                     <div class="field-group">
                         <label class="field" for="tg-code" data-i18n="tg.code"></label>
                         <input id="tg-code" class="input code-input" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000">
