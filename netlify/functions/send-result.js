@@ -124,7 +124,8 @@ function describeUser(user) {
     const app = user.app_metadata || {};
     if (app.telegram_id) {
         const handle = app.telegram_username ? `@${clean(app.telegram_username, 40)}` : `ID ${clean(app.telegram_id, 20)}`;
-        return { name, contact: `Telegram: ${handle}`, via: "Telegram" };
+        const tgPhone = app.telegram_phone ? `, Telefon: +${String(app.telegram_phone).replace(/[^\d]/g, "")}` : "";
+        return { name, contact: `Telegram: ${handle}${tgPhone}`, via: "Telegram" };
     }
 
     const contact = phone ? `Telefon: ${phone}` : email ? `Email: ${email}` : "Aloqa: yo'q";

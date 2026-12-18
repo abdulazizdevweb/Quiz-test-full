@@ -2,6 +2,9 @@
 //   GET                                  -> bot username'i (saytdagi havola uchun)
 //   POST { action: "send",   who }       -> Telegramga 6 xonali kod yuboradi
 //   POST { action: "verify", who, code } -> kodni tekshirib, kirish tokenini beradi
+// "who" quyidagilardan biri: "@username", "123456789" (ID) yoki telefon raqam ("+998901234567").
+// Telefon raqam bilan: "send" saytda so'rov ochadi (kod YUBORMAYDI). Foydalanuvchi botga
+// o'z kontaktini ulashganda bot raqamni solishtiradi va kodni o'zi yuboradi (telegram-webhook.js).
 //
 // Netlify Environment variables:
 //   TELEGRAM_BOT_TOKEN, SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY
@@ -32,6 +35,22 @@ function parseWho(value) {
     if (/^\d{5,15}$/.test(text)) return `chat_id=eq.${text}`;
     if (/^[A-Za-z0-9_]{4,32}$/.test(text)) return `username=eq.${text.toLowerCase()}`;
     return null;
+}
+
+// "+998 90 123-45-67", "998901234567" -> telefon raqam sifatida yozilganmi?
+function looksLikePhone(value) {
+    const raw = String(value || "").trim();
+    if (raw.startsWith("+")) return true;
+    if (/^[\d\s()\-]+$/.test(raw) && /[\s()\-]/.test(raw)) return true;
+    return /^998\d{9}$/.test(raw);
+}
+
+// Faqat raqamlar: "998901234567" (9 xonali mahalliy raqamga 998 qo'shiladi)
+function normalizePhone(value) {
+    let digits = String(value || "").replace(/\D/g, "");
+    if (digits.startsWith("00")) digits = digits.slice(2);
+    if (digits.length === 9) digits = `998${digits}`;
+    return /^\d{10,15}$/.test(digits) ? digits : null;
 }
 
 let botName = null;
@@ -88,6 +107,13 @@ async function sendCode(token, row) {
     return json(200, { ok: true });
 }
 
+// Telefon bilan kirish: saytda so'rov ochiladi, kodni bot yuboradi (kontakt solishtirilgandan keyin)
+async function phoneStart(token, phone) {
+    const status = await must("/rest/v1/rpc/tg_phone_request", "POST", { p_phone: phone });
+    if (status !== "ok") return fail(429, "rate");
+    return json(200, { ok: true, phone: true, bot: await getBotName(token), cooldown: 30 });
+}
+
 // Kod to'g'ri bo'lsa: hisob yo'q bo'lsa yaratamiz va bir martalik kirish tokenini olamiz
 async function signIn(row) {
     // Manzil tasodifiy: begona odam uni oldindan ro'yxatdan o'tkazib qo'yolmaydi
@@ -102,6 +128,7 @@ async function signIn(row) {
     }
 
     const appMeta = { telegram_id: String(row.chat_id), telegram_username: row.username || null };
+    if (row.phone) appMeta.telegram_phone = String(row.phone);
     const first = String(row.first_name || "").trim();
     const last = String(row.last_name || "").trim();
     const userMeta = { full_name: [first, last].filter(Boolean).join(" ").slice(0, 60) };
@@ -146,10 +173,33 @@ exports.handler = async (event) => {
         } catch (e) {
             return fail(400, "bad");
         }
+        const select = "select=chat_id,username,first_name,last_name,email,phone&limit=1";
+
+        // ----- Telefon raqam bilan -----
+        if ((data.action === "send" || data.action === "verify") && looksLikePhone(data.who)) {
+            const phone = normalizePhone(data.who);
+            if (!phone) return fail(400, "who");
+
+            if (data.action === "send") return await phoneStart(token, phone);
+
+            const code = String(data.code || "");
+            if (!/^\d{6}$/.test(code)) return fail(400, "code");
+            // Raqam faqat botga o'z kontakti ulashilganda bog'lanadi, shuning uchun u haqiqiy egasiniki
+            const found = await must(`/rest/v1/telegram_users?phone=eq.${phone}&${select}`);
+            const owner = found && found[0];
+            if (!owner) return fail(400, "code");
+            const ok = await must("/rest/v1/rpc/tg_check_code", "POST", {
+                p_chat_id: owner.chat_id,
+                p_hash: hashCode(owner.chat_id, code)
+            });
+            return ok === true ? await signIn(owner) : fail(400, "code");
+        }
+
+        // ----- Username yoki ID bilan -----
         const filter = parseWho(data && data.who);
         if (!filter) return fail(400, "who");
 
-        const rows = await must(`/rest/v1/telegram_users?${filter}&select=chat_id,username,first_name,last_name,email&limit=1`);
+        const rows = await must(`/rest/v1/telegram_users?${filter}&${select}`);
         const row = rows && rows[0];
 
         if (data.action === "send") {

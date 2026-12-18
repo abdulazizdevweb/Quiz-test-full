@@ -32,7 +32,7 @@
     <script src="js/main.js" defer></script>
 </head>
 <body>
-    <!-- ================= Yuqori panel ================= -->
+    
     <header id="topbar" class="topbar">
         <div class="topbar-in">
             <button id="brand" class="brand" type="button" aria-label="quiz.dev">
@@ -47,7 +47,6 @@
             </nav>
 
             <div class="top-actions">
-                <!-- Mehmon (tizimga kirmagan) uchun -->
                 <div id="guest-actions" class="guest-actions" hidden>
                     <select id="guest-lang" class="select small" data-i18n-aria="top.lang">
                         <option value="uz">O'zbekcha</option>
@@ -62,7 +61,6 @@
                     <button id="top-register" class="btn primary small" type="button" data-open-auth="register" data-i18n="top.register"></button>
                 </div>
 
-                <!-- Tizimga kirgan foydalanuvchi uchun: profil (o'ng yuqori burchak) -->
                 <div id="user-menu" class="user-menu" hidden>
                     <button id="avatar-btn" class="avatar-btn" type="button" aria-haspopup="true" aria-expanded="false" data-i18n-aria="menu.account">
                         <span id="avatar" class="avatar" aria-hidden="true">U</span>
@@ -84,13 +82,11 @@
 
     <main id="app" class="app" data-screen="boot">
 
-        <!-- ================= Yuklanish ================= -->
         <section id="boot-screen" class="boot-screen" role="status" aria-live="polite">
             <span class="spinner" aria-hidden="true"></span>
             <p id="boot-text" data-i18n="boot.text"></p>
         </section>
 
-        <!-- ================= Bosh sahifa (onboarding) ================= -->
         <section id="landing-screen" class="landing" hidden>
             <div class="hero">
                 <div class="hero-copy">
@@ -104,7 +100,6 @@
                     <div id="land-facts" class="facts"></div>
                 </div>
 
-                <!-- Test qanday ko'rinishini ko'rsatuvchi namuna oyna -->
                 <div class="card mock" aria-hidden="true">
                     <div class="pad">
                         <p class="mock-meta"><span>3 / 10</span><span>4.2 s</span></p>
@@ -147,6 +142,7 @@
                 </ol>
             </section>
 
+
             <section class="section">
                 <h2 class="section-title" data-i18n="land.faq.title"></h2>
                 <div class="faq">
@@ -169,7 +165,7 @@
             <footer class="site-footer" data-i18n="land.footer"></footer>
         </section>
 
-        <!-- ================= Kirish / ro'yxatdan o'tish ================= -->
+
         <section id="auth-screen" class="card" hidden>
             <div class="pad">
                 <button id="auth-home" class="link back-link" type="button" data-i18n="auth.home"></button>
@@ -184,7 +180,7 @@
 
                 <p id="auth-notice" class="notice" role="status" aria-live="polite" hidden></p>
 
-                <!-- 1) Kirish -->
+
                 <form id="login-form" class="auth-form" novalidate>
                     <div class="field-group">
                         <label class="field" for="login-phone" data-i18n="f.phone"></label>
@@ -206,7 +202,7 @@
                     <button id="login-btn" class="btn primary block" type="submit" data-i18n="top.login"></button>
                 </form>
 
-                <!-- 2) Ro'yxatdan o'tish -->
+
                 <form id="register-form" class="auth-form" novalidate hidden>
                     <div class="row-2">
                         <div class="field-group">
@@ -243,7 +239,7 @@
                     <button id="register-btn" class="btn primary block" type="submit" data-i18n="top.register"></button>
                 </form>
 
-                <!-- 3) Ro'yxatdan o'tishda telefonni SMS kod bilan tasdiqlash -->
+
                 <form id="verify-form" class="auth-form" novalidate hidden>
                     <p id="verify-text" class="lead"></p>
                     <div class="field-group">
@@ -257,7 +253,7 @@
                     </div>
                 </form>
 
-                <!-- 4) Parolni unutdim: telefon raqam -->
+
                 <form id="forgot-form" class="auth-form" novalidate hidden>
                     <div class="field-group">
                         <label class="field" for="forgot-phone" data-i18n="f.phone"></label>
@@ -272,7 +268,7 @@
                     </div>
                 </form>
 
-                <!-- 5) Parolni unutdim: kod va yangi parol -->
+
                 <form id="reset-form" class="auth-form" novalidate hidden>
                     <p id="reset-text" class="lead"></p>
                     <div class="field-group">
@@ -301,7 +297,7 @@
                     </div>
                 </form>
 
-                <!-- 6) Telegram: username yoki ID -->
+
                 <form id="telegram-form" class="auth-form" novalidate hidden>
                     <p class="notice info">
                         <span data-i18n="tg.start"></span>
@@ -309,7 +305,7 @@
                     </p>
                     <div class="field-group">
                         <label class="field" for="tg-who" data-i18n="tg.who"></label>
-                        <input id="tg-who" class="input" type="text" maxlength="40" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="@username / 123456789">
+                        <input id="tg-who" class="input" type="text" maxlength="40" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="@username / 123456789 / +998901234567">
                     </div>
                     <button id="tg-send-btn" class="btn primary block" type="submit" data-i18n="tg.send"></button>
                     <div class="row-links">

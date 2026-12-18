@@ -6,6 +6,10 @@ Telegram bot odamga **birinchi bo'lib yozolmaydi**. Foydalanuvchi bir marta botd
 ## 1. Jadval
 Supabase -> **SQL Editor -> New query** -> `supabase/telegram_login.sql` matnini qo'ying -> **Run**.
 
+## 1b. Telefon raqam bilan kirish uchun qo'shimcha jadval
+Supabase -> **SQL Editor -> New query** -> `supabase/telegram_phone.sql` matnini qo'ying -> **Run**.
+(Avval 1-qadamdagi `telegram_login.sql` ishga tushirilgan bo'lishi kerak.)
+
 ## 2. Email provider
 Supabase -> **Authentication -> Sign In / Providers -> Email** yoqilgan bo'lsin
 (odatda yoqilgan). Foydalanuvchiga email yuborilmaydi.
@@ -35,6 +39,15 @@ https://api.telegram.org/botTOKEN/setWebhook?url=https://SAYT.netlify.app/.netli
 ## 5. Tekshirish
 Sayt -> **Telegram orqali kirish** -> botni oching -> **Start** -> username yoki ID ->
 Telegramga kelgan kodni saytga yozing.
+
+### Telefon raqam bilan
+1. Sayt -> **Telegram orqali kirish** -> maydonga raqamni `+998901234567` ko'rinishida yozing.
+2. Botni oching -> **Start** -> pastdagi **Telefon raqamni ulashish** tugmasini bosing.
+3. Bot raqamni saytda yozilgan raqam bilan solishtiradi. Mos kelsa, botga 6 xonali kod keladi.
+4. Kodni saytga yozing: hisob bo'lsa kirasiz, bo'lmasa yangi hisob ochiladi.
+
+Raqam mos kelmasa, bot kod bermaydi. Boshqa odamning kontaktini yuborib bo'lmaydi.
+Raqamni `+` bilan yoki `998` bilan yozing (faqat 9 xonali raqam ID deb o'qiladi).
 
 Eslatma: Telegram hisobi telefon yoki Google hisobidan alohida hisob bo'ladi.
 
