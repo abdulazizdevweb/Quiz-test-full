@@ -1,2 +1,16 @@
 [functions]
   directory = "netlify/functions"
+
+# Sayt hamma joyda bir xil manzildan ishlaydi: /api/<nom>  (Vercel'dagi kabi)
+[[redirects]]
+  from = "/api/*"
+  to = "/.netlify/functions/:splat"
+  status = 200
+
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Content-Type-Options = "nosniff"
+    X-Frame-Options = "DENY"
+    Referrer-Policy = "strict-origin-when-cross-origin"
+    Permissions-Policy = "camera=(), microphone=(), geolocation=()"

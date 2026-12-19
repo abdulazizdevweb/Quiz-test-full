@@ -1,188 +1,195 @@
-// Netlify Function: Telegram botga kelgan xabarlar (webhook).
-//  1) "Start" bosilganda foydalanuvchining ID va username'i saqlanadi
-//     (username yoki ID bilan kirish uchun).
-//  2) Foydalanuvchi o'z KONTAKTINI ulashganda (telefon bilan kirish uchun):
-//     - kontakt aynan o'ziniki ekani tekshiriladi (Telegram kafolatlaydi),
-//     - raqam saytda yozilgan raqam bilan solishtiriladi (saytda so'rov ochilgan bo'lishi kerak),
-//     - mos kelsa, botga 6 xonali kirish kodi yuboriladi.
+// Telegram bot webhook: saytdagi "Telegram orqali kirish" ning bot qismi.
 //
-// Netlify Environment variables:
-//   TELEGRAM_BOT_TOKEN, SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, TELEGRAM_WEBHOOK_SECRET
-// Webhook'ni ulash: TELEGRAM.md faylida.
+//  1) /start <sessiya>   -> bot saytdagi so'rovni shu chatga bog'laydi va "Kontaktni ulashish" tugmasini ko'rsatadi.
+//  2) Kontakt ulashildi  -> kontakt aynan o'ziniki ekani tekshiriladi (Telegram kafolatlaydi),
+//                           raqam saytda yozilgan raqam bilan solishtiriladi, mos kelsa 6 xonali kod yuboriladi.
+//  3) Qo'lda yozilgan raqam QABUL QILINMAYDI: faqat kontakt tugmasi orqali.
+//
+// Environment variables: TELEGRAM_BOT_TOKEN, SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, TELEGRAM_WEBHOOK_SECRET
+// Webhook'ni ulash (bir marta): TELEGRAM.md
 
-const crypto = require("crypto");
+const S = require("../../server/shared");
 
-const reply = (statusCode) => ({ statusCode, body: "" });
+const ok = () => ({ statusCode: 200, body: "" });
+const status = (statusCode) => ({ statusCode, body: "" });
 
 const SHARE_KEYBOARD = {
-    keyboard: [[{ text: "📱 Telefon raqamni ulashish", request_contact: true }]],
+    keyboard: [[{ text: "📱 Kontaktni ulashish", request_contact: true }]],
     resize_keyboard: true,
-    one_time_keyboard: true
+    one_time_keyboard: true,
+    input_field_placeholder: "Pastdagi tugmani bosing"
 };
+const REMOVE_KEYBOARD = { remove_keyboard: true };
 
-function readHeader(event, name) {
-    const headers = event.headers || {};
-    const key = Object.keys(headers).find((k) => k.toLowerCase() === name);
-    return key ? headers[key] : "";
-}
+const enc = encodeURIComponent;
 
 exports.handler = async (event) => {
-    const token = process.env.TELEGRAM_BOT_TOKEN;
-    const url = (process.env.SUPABASE_URL || "").replace(/\/+$/, "");
-    const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
-    const secret = process.env.TELEGRAM_WEBHOOK_SECRET;
-
-    if (event.httpMethod !== "POST") return reply(405);
-    if (!token || !url || !key || !secret) {
+    const cfg = S.config();
+    if (event.httpMethod !== "POST") return status(405);
+    if (!S.configured(cfg, true)) {
         console.error("Telegram webhook sozlanmagan (Environment variables)");
-        return reply(500);
+        return status(500);
     }
     // Faqat Telegram'dan kelgan so'rovlar
-    if (readHeader(event, "x-telegram-bot-api-secret-token") !== secret) return reply(401);
+    if (!S.sameText(S.readHeader(event, "x-telegram-bot-api-secret-token"), cfg.webhookSecret)) return status(401);
 
     let message;
     try {
         message = JSON.parse(event.body || "{}").message;
     } catch (e) {
-        return reply(200);
+        return ok();
     }
-    if (!message || !message.chat || message.chat.type !== "private") return reply(200);
+    if (!message || !message.chat || message.chat.type !== "private" || !message.from) return ok();
 
-    const id = message.chat.id;
-    const from = message.from || {};
-    const username = from.username ? from.username.toLowerCase() : null;
-    const headers = { apikey: key, Authorization: `Bearer ${key}`, "Content-Type": "application/json" };
-
-    const say = async (text, markup) => {
-        const res = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ chat_id: id, text, ...(markup ? { reply_markup: markup } : {}) })
-        });
-        const result = await res.json().catch(() => ({}));
-        if (!result.ok) throw new Error(`Telegram sendMessage: ${result.description}`);
-    };
-
-    const hashCode = (code) => crypto.createHmac("sha256", key).update(`${id}:${code}`).digest("hex");
+    const chatId = message.chat.id;
+    const from = message.from;
+    const say = (text, markup) => S.sendMessage(cfg, chatId, text, markup);
 
     // Foydalanuvchini saqlash (phone berilsa, tasdiqlangan raqam ham yoziladi)
-    const saveUser = async (phone) => {
-        // Bu username avval boshqa odamda bo'lgan bo'lsa, eskisidan olib tashlaymiz
+    async function saveUser(phone) {
+        const username = from.username ? from.username.toLowerCase() : null;
+        // Username yoki raqam boshqa Telegram hisobiga o'tgan bo'lsa, eskisidan olib tashlaymiz
         if (username) {
-            await fetch(`${url}/rest/v1/telegram_users?username=eq.${encodeURIComponent(username)}&chat_id=neq.${id}`, {
-                method: "PATCH",
-                headers,
-                body: JSON.stringify({ username: null })
-            });
+            await S.rest(cfg, `telegram_users?username=eq.${enc(username)}&chat_id=neq.${chatId}`, "PATCH", { username: null }, "return=minimal");
         }
-        // Raqam boshqa Telegram hisobiga o'tgan bo'lsa, eskisidan olib tashlaymiz
         if (phone) {
-            await fetch(`${url}/rest/v1/telegram_users?phone=eq.${phone}&chat_id=neq.${id}`, {
-                method: "PATCH",
-                headers,
-                body: JSON.stringify({ phone: null })
-            });
+            await S.rest(cfg, `telegram_users?phone=eq.${phone}&chat_id=neq.${chatId}`, "PATCH", { phone: null }, "return=minimal");
         }
         const row = {
-            chat_id: id,
+            chat_id: chatId,
             username,
             first_name: from.first_name || null,
             last_name: from.last_name || null
         };
         if (phone) row.phone = phone;
-        const res = await fetch(`${url}/rest/v1/telegram_users?on_conflict=chat_id`, {
-            method: "POST",
-            headers: { ...headers, Prefer: "resolution=merge-duplicates" },
-            body: JSON.stringify(row)
-        });
-        if (!res.ok) throw new Error(`Supabase ${res.status}`);
-    };
+        await S.rest(cfg, "telegram_users?on_conflict=chat_id", "POST", row, "resolution=merge-duplicates,return=minimal");
+    }
+
+    const welcome = () =>
+        say(
+            "quiz.dev botiga xush kelibsiz!\n\n" +
+                "Kirish uchun saytda «Telegram orqali kirish» tugmasini bosing, telefon raqamingizni yozing va «Kodni olish» ni bosing. " +
+                "Bot sizni shu yerga olib keladi."
+        );
 
     try {
-        // ---------- Kontakt ulashildi: telefon bilan kirish ----------
+        // ---------- /start <sessiya> ----------
+        const text = typeof message.text === "string" ? message.text.trim() : "";
+        if (/^\/start(@\w+)?(\s|$)/i.test(text)) {
+            const param = text.split(/\s+/)[1] || "";
+            if (!S.SESSION_RE.test(param)) {
+                await welcome();
+                return ok();
+            }
+
+            const now = new Date().toISOString();
+            const rows = await S.rest(cfg, `tg_auth_sessions?id=eq.${enc(param)}&select=state,chat_id,expires_at&limit=1`);
+            const s = rows && rows[0];
+            const stale = !s || Date.parse(s.expires_at) < Date.now() || s.state === "verified";
+            const foreign = s && s.chat_id && Number(s.chat_id) !== chatId; // havola boshqa chatga bog'langan
+            if (stale || foreign) {
+                await say("Bu havola eskirgan yoki yaroqsiz. Saytga qaytib, «Kodni olish» tugmasini qayta bosing.", REMOVE_KEYBOARD);
+                return ok();
+            }
+
+            await saveUser(null);
+            // Faqat kutish holatidagi so'rov bog'lanadi (qayta Start bosilsa, holat orqaga qaytmaydi)
+            await S.rest(
+                cfg,
+                `tg_auth_sessions?id=eq.${enc(param)}&state=eq.waiting_start&expires_at=gt.${enc(now)}`,
+                "PATCH",
+                { chat_id: chatId, state: "waiting_contact" },
+                "return=minimal"
+            );
+            await say(
+                `Salom, ${from.first_name || "do'st"}! 👋\n\n` +
+                    "Telefon raqamingizni tasdiqlash uchun pastdagi «📱 Kontaktni ulashish» tugmasini bosing.\n\n" +
+                    "Xavfsizlik uchun raqamni qo'lda yozib bo'lmaydi, faqat shu tugma orqali.",
+                SHARE_KEYBOARD
+            );
+            return ok();
+        }
+
+        // ---------- Kontakt ulashildi ----------
         if (message.contact) {
             const contact = message.contact;
 
             // Boshqa odamning kontaktini yuborib bo'lmaydi
             if (!contact.user_id || contact.user_id !== from.id) {
-                await say("Iltimos, pastdagi tugma orqali aynan o'zingizning raqamingizni ulashing (boshqa odamning kontaktini yubormang).", SHARE_KEYBOARD);
-                return reply(200);
+                await say("Iltimos, pastdagi tugma orqali aynan o'zingizning kontaktingizni ulashing. Boshqa odamning kontaktini yubormang.", SHARE_KEYBOARD);
+                return ok();
+            }
+            const phone = S.contactPhone(contact.phone_number);
+            if (!phone) {
+                await say("Raqamni o'qib bo'lmadi. Tugma orqali qayta urinib ko'ring.", SHARE_KEYBOARD);
+                return ok();
             }
 
-            const phone = String(contact.phone_number || "").replace(/\D/g, "");
-            if (!/^\d{10,15}$/.test(phone)) {
-                await say("Raqamni o'qib bo'lmadi. Qayta urinib ko'ring.", SHARE_KEYBOARD);
-                return reply(200);
-            }
-
-            // Saytda shu raqam uchun so'rov ochilganmi?
-            const now = new Date().toISOString();
-            const pending = await fetch(
-                `${url}/rest/v1/telegram_phone_requests?phone=eq.${phone}&expires_at=gt.${encodeURIComponent(now)}&select=phone&limit=1`,
-                { headers }
-            ).then((r) => (r.ok ? r.json() : Promise.reject(new Error(`Supabase ${r.status}`))));
-
-            if (!pending.length) {
-                await say(
-                    `Saytda +${phone} raqami uchun kirish so'rovi topilmadi.\n` +
-                        "Avval saytda \"Telegram orqali kirish\" bo'limiga shu raqamni yozing, keyin kontaktni qayta ulashing.",
-                    SHARE_KEYBOARD
+            // Shu chatga bog'langan faol so'rov; bo'lmasa, shu raqam uchun hali hech kimga bog'lanmagan so'rov
+            const now = enc(new Date().toISOString());
+            let rows = await S.rest(
+                cfg,
+                `tg_auth_sessions?chat_id=eq.${chatId}&state=in.(waiting_contact,checking)&expires_at=gt.${now}&order=created_at.desc&select=id,phone&limit=1`
+            );
+            if (!rows || !rows[0]) {
+                rows = await S.rest(
+                    cfg,
+                    `tg_auth_sessions?phone=eq.${phone}&state=eq.waiting_start&chat_id=is.null&expires_at=gt.${now}&order=created_at.desc&select=id,phone&limit=1`
                 );
-                return reply(200);
+            }
+            const session = rows && rows[0];
+            if (!session) {
+                await say(
+                    "Faol kirish so'rovi topilmadi.\n\nSaytda «Telegram orqali kirish» → telefon raqam → «Kodni olish» ni bosing, so'ng botni qayta oching.",
+                    REMOVE_KEYBOARD
+                );
+                return ok();
+            }
+
+            // Tekshirilmoqda (sayt shuni ko'rsatadi)
+            await S.rest(cfg, `tg_auth_sessions?id=eq.${enc(session.id)}`, "PATCH", { chat_id: chatId, state: "checking" }, "return=minimal");
+
+            if (session.phone !== phone) {
+                await S.rest(cfg, `tg_auth_sessions?id=eq.${enc(session.id)}`, "PATCH", { state: "mismatch" }, "return=minimal");
+                await say(
+                    `Ulashilgan raqam (${S.maskPhone(phone)}) saytda yozilgan raqamga (${S.maskPhone(session.phone)}) mos kelmadi.\n\n` +
+                        "Saytga qaytib, Telegramga ulangan to'g'ri raqamni yozing va qayta urinib ko'ring.",
+                    REMOVE_KEYBOARD
+                );
+                return ok();
             }
 
             await saveUser(phone);
-
-            const code = String(crypto.randomInt(0, 1000000)).padStart(6, "0");
-            const issued = await fetch(`${url}/rest/v1/rpc/tg_issue_code`, {
-                method: "POST",
-                headers,
-                body: JSON.stringify({ p_chat_id: id, p_hash: hashCode(code) })
-            }).then((r) => (r.ok ? r.json() : Promise.reject(new Error(`Supabase ${r.status}`))));
-
-            if (issued === "wait") {
-                await say("Kod yaqinda yuborilgan. Bir daqiqadan keyin saytda yangi kod so'rang va kontaktni qayta ulashing.");
-                return reply(200);
-            }
-            if (issued === "limit") {
-                await say("Juda ko'p urinish bo'ldi. Keyinroq qayta urinib ko'ring.");
-                return reply(200);
-            }
-            if (issued !== "ok") throw new Error(`tg_issue_code: ${issued}`);
-
-            // So'rov ishlatildi: qayta kod olish uchun saytda yangi so'rov ochish kerak
-            await fetch(`${url}/rest/v1/telegram_phone_requests?phone=eq.${phone}`, {
-                method: "PATCH",
-                headers,
-                body: JSON.stringify({ expires_at: new Date().toISOString() })
+            const sent = await S.issueCode(cfg, session.id, chatId, {
+                intro: "✅ Raqamingiz tasdiqlandi.\n\n",
+                markup: REMOVE_KEYBOARD
             });
+            if (sent.ok) return ok();
 
-            await say(
-                `quiz.dev kirish kodi: ${code}\n\n` +
-                    "Kod 5 daqiqa amal qiladi. Uni saytga yozing va hech kimga bermang.\n" +
-                    "Agar siz so'ramagan bo'lsangiz, bu xabarga e'tibor bermang.",
-                { remove_keyboard: true }
-            );
-            return reply(200);
+            if (sent.r === "wait") {
+                await say(`Kod yaqinda yuborilgan. ${sent.wait || 45} soniyadan keyin saytda «Kodni qayta yuborish» ni bosing.`, REMOVE_KEYBOARD);
+            } else if (sent.r === "limit") {
+                await say("Juda ko'p urinish bo'ldi. Keyinroq qayta urinib ko'ring.", REMOVE_KEYBOARD);
+            } else {
+                await say("Vaqtincha xatolik yuz berdi. Saytda «Kodni olish» ni qayta bosing.", REMOVE_KEYBOARD);
+            }
+            return ok();
         }
 
-        // ---------- Oddiy xabar / Start ----------
-        await saveUser(null);
-
-        const lines = [
-            "quiz.dev botiga xush kelibsiz!",
-            "",
-            "Telefon raqam bilan kirish: saytga raqamingizni yozing, so'ng pastdagi \"Telefon raqamni ulashish\" tugmasini bosing, kod shu yerga keladi.",
-            "",
-            "Username yoki ID bilan kirish: saytga qaytib, shularning birini yozing:",
-            username ? `Username: @${from.username}` : null,
-            `ID: ${id}`
-        ].filter((line) => line !== null);
-
-        await say(lines.join("\n"), SHARE_KEYBOARD);
+        // ---------- Boshqa xabarlar (jumladan, qo'lda yozilgan raqam) ----------
+        const waiting = await S.rest(
+            cfg,
+            `tg_auth_sessions?chat_id=eq.${chatId}&state=eq.waiting_contact&expires_at=gt.${enc(new Date().toISOString())}&select=id&limit=1`
+        );
+        if (waiting && waiting[0]) {
+            await say("Raqamni yozmang. Pastdagi «📱 Kontaktni ulashish» tugmasini bosing.", SHARE_KEYBOARD);
+        } else {
+            await welcome();
+        }
     } catch (err) {
         console.error("Telegram webhook xatosi:", err.message);
-        return reply(500); // Telegram keyinroq qayta yuboradi
+        // 200 qaytaramiz: aks holda Telegram xuddi shu xabarni qayta-qayta yuboraveradi
+        await say("Vaqtincha xatolik yuz berdi. Birozdan keyin qayta urinib ko'ring.").catch(() => {});
     }
-    return reply(200);
+    return ok();
 };

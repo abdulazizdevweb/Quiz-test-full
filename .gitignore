@@ -3,10 +3,14 @@
 .env.*
 !.env.example
 
-# Netlify CLI va Node
+# Xizmat papkalari va Node
 .netlify/
+.vercel/
+.render/
 node_modules/
+npm-debug.log*
 
-# Tizim fayllari
+# Arxivlar va tizim fayllari
+*.zip
 .DS_Store
 Thumbs.db

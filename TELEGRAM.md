@@ -1,61 +1,68 @@
-# Telegram orqali kirishni yoqish
+# Telegram orqali ro'yxatdan o'tish va kirish
 
-Telegram bot odamga **birinchi bo'lib yozolmaydi**. Foydalanuvchi bir marta botda
-**Start** bosadi (saytdagi oynada botga havola bor), keyin username yoki ID yozadi.
+## Foydalanuvchi uchun oqim
+1. Saytda **Telegram orqali kirish** -> telefon raqam -> **Kodni olish**.
+2. Telegram bot o'zi ochiladi. **Start** -> **📱 Kontaktni ulashish**.
+   (Raqamni qo'lda yozib bo'lmaydi, faqat shu tugma. Boshqa odamning kontakti qabul qilinmaydi.)
+3. Bot raqamni saytda yozilgan raqam bilan solishtiradi. Mos kelsa, botga 6 xonali kod keladi.
+4. Kodni saytga yozing: kabinet ochiladi, ism Telegramdan olinadi.
+5. **Keyingi kirishlarda** faqat raqamni yozasiz: bot sizni taniydi va kodni darhol yuboradi.
 
-## 1. Jadval
-Supabase -> **SQL Editor -> New query** -> `supabase/telegram_login.sql` matnini qo'ying -> **Run**.
+Saytda har bir kutish joyida holat ko'rinib turadi (Kutilmoqda..., Tekshirilmoqda..., Yuborildi).
 
-## 1b. Telefon raqam bilan kirish uchun qo'shimcha jadval
-Supabase -> **SQL Editor -> New query** -> `supabase/telegram_phone.sql` matnini qo'ying -> **Run**.
-(Avval 1-qadamdagi `telegram_login.sql` ishga tushirilgan bo'lishi kerak.)
+## 1. Supabase (bir marta)
+SQL Editor -> New query -> `supabase/telegram_phone_auth.sql` ni to'liq qo'ying -> **Run**.
+(Qayta ishga tushirsa ham zarar yo'q. Eski `telegram_login.sql` va `telegram_phone.sql` endi kerak emas.)
+Authentication -> Sign In / Providers -> **Email** yoqilgan bo'lsin (foydalanuvchiga xat yuborilmaydi).
 
-## 2. Email provider
-Supabase -> **Authentication -> Sign In / Providers -> Email** yoqilgan bo'lsin
-(odatda yoqilgan). Foydalanuvchiga email yuborilmaydi.
-
-## 3. Netlify Environment variables
+## 2. Environment Variables (Vercel: Settings -> Environment Variables)
 | Nomi | Qiymati |
 |---|---|
-| `SUPABASE_SERVICE_ROLE_KEY` | Supabase -> Project Settings -> API Keys: `service_role` yoki `secret` kalit |
-| `TELEGRAM_WEBHOOK_SECRET` | o'zingiz o'ylagan uzun so'z (faqat A-Z, a-z, 0-9, `_`, `-`) |
+| `TELEGRAM_BOT_TOKEN` | BotFather tokeni |
+| `TELEGRAM_WEBHOOK_SECRET` | o'zingiz o'ylagan uzun matn |
+| `SUPABASE_URL` | Supabase Project URL |
+| `SUPABASE_SERVICE_ROLE_KEY` | Supabase `service_role` / `secret` kalit |
+| `ALLOWED_ORIGIN` | `https://quiz-test-full.vercel.app` (saytingiz manzili) |
+| `AUTH_PEPPER` | uzun tasodifiy matn (ixtiyoriy, tavsiya etiladi) |
 
-`TELEGRAM_BOT_TOKEN` va `SUPABASE_URL` allaqachon bor.
+Kiritgandan keyin **Deployments -> Redeploy** qiling, aks holda eski qiymatlar ishlaydi.
 
-**`service_role` / `secret` kalit juda maxfiy:** faqat Netlify'ga yozing, kodga yoki
-`js/config.js` ga yozmang.
-
-Keyin: **Deploys -> Trigger deploy -> Deploy site**.
-
-## 4. Webhook'ni ulash (bir marta)
+## 3. Webhook'ni ulash (bir marta)
 Brauzer manzil qatoriga yozing (`TOKEN`, `SAYT`, `SECRET` o'rniga o'zingiznikini):
-
 ```
-https://api.telegram.org/botTOKEN/setWebhook?url=https://SAYT.netlify.app/.netlify/functions/telegram-webhook&secret_token=SECRET
+https://api.telegram.org/botTOKEN/setWebhook?url=https://SAYT/api/telegram-webhook&secret_token=SECRET
 ```
+`"ok":true` chiqsa tayyor. Tekshirish: `https://api.telegram.org/botTOKEN/getWebhookInfo` (`last_error_message` bo'sh bo'lsin).
 
-`"ok":true` chiqsa tayyor.
+Bitta botga bitta webhook ulanadi. Vercel va Netlify bir xil Supabase va bir xil kalitlar bilan ishlasa,
+webhook qaysi birida turishi muhim emas: jarayon holati Supabase'da saqlanadi.
 
-## 5. Tekshirish
-Sayt -> **Telegram orqali kirish** -> botni oching -> **Start** -> username yoki ID ->
-Telegramga kelgan kodni saytga yozing.
+## Render (ixtiyoriy)
+API'ni Vercel'da emas, Render'da ishlatmoqchi bo'lsangiz:
+1. Render -> New -> **Blueprint** -> shu GitHub repo'ni tanlang (`render.yaml` tayyor).
+2. 2-bo'limdagi o'zgaruvchilarni Render'da kiriting. `ALLOWED_ORIGIN` ga saytingiz manzilini yozing.
+3. `js/config.js` da `API_BASE: "https://quiz-api.onrender.com"` (Render bergan manzil) deb yozing.
+4. Webhook manzili: `https://quiz-api.onrender.com/api/telegram-webhook`.
 
-### Telefon raqam bilan
-1. Sayt -> **Telegram orqali kirish** -> **Telefon raqam** maydoniga raqamni yozing (`+998` tayyor turadi, faqat `90 123 45 67`).
-2. Botni oching -> **Start** -> pastdagi **Telefon raqamni ulashish** tugmasini bosing.
-3. Bot raqamni saytda yozilgan raqam bilan solishtiradi. Mos kelsa, botga 6 xonali kod keladi.
-4. Kodni saytga yozing: hisob bo'lsa kirasiz, bo'lmasa yangi hisob ochiladi.
+Bepul Render tarifi 15 daqiqa harakatsizlikdan keyin uxlaydi, birinchi so'rov ~1 daqiqa kutadi.
+Foydalanuvchi uchun shu sababli Vercel yoki pullik Render tavsiya etiladi.
 
-Raqam mos kelmasa, bot kod bermaydi. Boshqa odamning kontaktini yuborib bo'lmaydi.
-Username, Chat ID va telefon uchun formada alohida maydonlar bor: bittasini to'ldirish yetarli.
-
-Eslatma: Telegram hisobi telefon yoki Google hisobidan alohida hisob bo'ladi.
+## Sinash
+Kompyuterda internetsiz: `node tools/test-telegram-auth.js` (Supabase va Telegram'siz butun oqimni tekshiradi).
 
 ## Muammo bo'lsa
-- **Birinchi kirishda "server xatosi" chiqsa:** Netlify -> Deploys -> Functions -> `telegram-auth` loglarini oching.
-  Logda `email_address_invalid` yoki `admin/users` xatosi ko'rinsa, Netlify'da `TELEGRAM_EMAIL_DOMAIN`
-  nomli o'zgaruvchi yarating (qiymati haqiqiy domen, masalan `telegram.org`), qayta deploy qiling.
-  Bu manzilga hech qachon xat yuborilmaydi.
-- **"Bot sizga yoza olmayapti":** foydalanuvchi botda hali **Start** bosmagan (yoki botni bloklagan).
-- **Webhook ishlayaptimi:** `https://api.telegram.org/botTOKEN/getWebhookInfo` ni oching: `url` to'g'ri bo'lsin,
-  `last_error_message` bo'sh bo'lsin.
+- **"Telegram orqali kirish hozir ishlamayapti":** Environment Variables to'liq emas yoki Redeploy qilinmagan.
+  Vercel -> Logs da `Sozlanmagan: ...` yozuvi chiqadi.
+- **"Sayt manzili serverda ruxsat etilmagan":** `ALLOWED_ORIGIN` saytingiz manziliga aynan teng bo'lsin
+  (`https://` bilan, oxirida `/` siz).
+- **Bot javob bermayapti:** webhook ulanmagan yoki secret mos emas (`getWebhookInfo` ni oching).
+- **Birinchi kirishda server xatosi:** Logda `email_address_invalid` ko'rinsa, `TELEGRAM_EMAIL_DOMAIN`
+  o'zgaruvchisini yarating (qiymati haqiqiy domen, masalan `telegram.org`).
+
+## Xavfsizlik
+- Raqam faqat botdagi **kontakt tugmasi** orqali qabul qilinadi va kontakt aynan yuboruvchiniki ekani tekshiriladi.
+- Kod 6 xonali, 5 daqiqa amal qiladi, 5 urinishdan keyin bloklanadi, bir marta ishlaydi. Bazada faqat hash turadi.
+- Cheklovlar: bir raqamga 15 soniyada 1 so'rov va soatiga 8 ta, bir qurilmadan soatiga 30 ta, kod 45 soniyada 1 marta.
+- Username va Chat ID bilan kirish olib tashlandi (ularni topish oson).
+- Webhook faqat maxfiy sarlavhasi to'g'ri bo'lgan Telegram so'rovlarini qabul qiladi.
+- `SUPABASE_SERVICE_ROLE_KEY` va bot tokeni faqat serverda turadi. `.env` GitHub'ga chiqmaydi.

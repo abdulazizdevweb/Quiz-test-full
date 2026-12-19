@@ -3,6 +3,7 @@
 //  - Telefon + parol bilan ro'yxatdan o'tish (SMS kod bilan tasdiqlanadi)
 //  - Telefon + parol bilan kirish
 //  - Google orqali kirish
+//  - Telegram orqali ro'yxatdan o'tish / kirish (telefon raqam + botga kontakt ulashish)
 //  - "Parolni unutdingizmi?" -> SMS kod -> yangi parol
 //  - Profil: nik nom, ism, avatar rangi, parolni o'zgartirish
 // Parollar brauzerda saqlanmaydi, Supabase serverida xavfsiz (hash) holda turadi.
@@ -44,7 +45,7 @@
         verify: { form: "verify-form", tabs: false, focus: "verify-code" },
         forgot: { form: "forgot-form", tabs: false, focus: "forgot-phone" },
         reset: { form: "reset-form", tabs: false, focus: "reset-code" },
-        telegram: { form: "telegram-form", tabs: false, focus: "tg-who" },
+        telegram: { form: "telegram-form", tabs: false, focus: "tg-phone" },
         tgcode: { form: "tgcode-form", tabs: false, focus: "tg-code" }
     };
 
@@ -325,9 +326,9 @@
     };
 
     // ---------- SMS kod uchun sanoq ----------
-    function startResendCountdown(btn) {
+    function startResendCountdown(btn, seconds) {
         clearInterval(resendTimer);
-        let left = RESEND_SECONDS;
+        let left = Number(seconds) > 0 ? Math.ceil(Number(seconds)) : RESEND_SECONDS;
         btn.disabled = true;
         btn.textContent = `${t("auth.resend")} (${left})`;
         resendTimer = setInterval(() => {
@@ -465,88 +466,258 @@
         }
     }
 
-    // ---------- Telegram ----------
-    const TG_ENDPOINT = "/.netlify/functions/telegram-auth";
-    let tgWho = "";
-    let tgBot = "";
+    // ---------- Telegram (telefon raqam + botga kontakt ulashish) ----------
+    // 1) "Kodni olish": server so'rov ochadi, bot havolasi qaytadi va bot avtomatik ochiladi.
+    // 2) Sayt har 2 soniyada holatni so'raydi va foydalanuvchiga qaysi qadam kutilayotganini ko'rsatadi
+    //    (Start -> Kontakt -> Tekshirish -> Kod). Bu qismni js/telegram-form.js chizadi.
+    // 3) Kod kelganda foydalanuvchi uni yozadi va kabinetiga kiradi.
+    const API_BASE = String(cfg.API_BASE || "").replace(/\/+$/, "");
+    const TG_ENDPOINT = `${API_BASE}/api/telegram-auth`;
+    const TG_STORE = "quizdev:tg";
+    const TG_POLL_MS = 2000;
 
-    function paintBotLink() {
-        const link = $("tg-bot-link");
-        link.hidden = !tgBot;
-        if (!tgBot) return;
-        link.href = `https://t.me/${tgBot}?start=login`;
-        link.textContent = t("tg.open", { bot: tgBot });
-    }
+    let tg = null;        // { sid, url, bot, phone, state, known, expiresAt }
+    let tgTimer = null;
+    let tgFails = 0;      // ketma-ket tarmoq xatolari
+    let tgTicking = false;
+    let tgPopup = null;   // botga o'tish uchun oldindan ochilgan oyna
 
-    async function openTelegram() {
-        showPanel("telegram");
-        if (tgBot) return;
+    function tgSave() {
         try {
-            const data = await (await fetch(TG_ENDPOINT)).json();
-            tgBot = (data && data.bot) || "";
-            paintBotLink();
+            if (tg) sessionStorage.setItem(TG_STORE, JSON.stringify(tg));
+            else sessionStorage.removeItem(TG_STORE);
         } catch (e) {
-            // havola chiqmaydi, xato kod yuborishda ko'rsatiladi
+            // brauzer saqlashga ruxsat bermasa, sahifa yangilanganda jarayon boshidan boshlanadi
         }
     }
 
-    // Muvaffaqiyatda javobni qaytaradi, aks holda xabar ko'rsatib null qaytaradi
-    async function callTelegram(payload) {
+    function tgStop() {
+        clearInterval(tgTimer);
+        tgTimer = null;
+    }
+
+    function tgReset() {
+        tgStop();
+        tg = null;
+        tgFails = 0;
+        tgSave();
+    }
+
+    function tgRender() {
+        if (!tg || !window.TgUI) return;
+        window.TgUI.render({ state: tg.state, known: tg.known, url: tg.url, offline: tgFails >= 2 });
+    }
+
+    async function tgCall(payload) {
         const res = await fetch(TG_ENDPOINT, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify(payload)
         });
         const data = await res.json().catch(() => null);
-        if (res.ok && data && data.ok) return data;
-
-        if (data && data.bot) {
-            tgBot = data.bot;
-            paintBotLink();
-        }
-        const keys = { who: "tg.e.who", not_started: "tg.e.start", rate: "err.rate", code: "err.code" };
-        setNotice((data && keys[data.reason]) || "tg.e.server", "error");
-        return null;
+        return { ok: Boolean(res.ok && data && data.ok), status: res.status, data: data || {} };
     }
 
-    function showCodePanel() {
-        showPanel("tgcode", true);
-        $("tg-code").value = "";
-        $("tg-code").focus();
+    function tgFailNotice(data) {
+        const map = {
+            phone: ["tg.e.phone"],
+            wait: ["tg.e.wait"],
+            rate: ["err.rate"],
+            expired: ["tg.e.expired"],
+            not_started: ["tg.e.send"],
+            origin: ["tg.e.origin"]
+        };
+        const [key, params] = map[data && data.reason] || ["tg.e.server"];
+        setNotice(key, "error", params);
+    }
+
+    function tgAllowResend() {
+        const btn = $("tg-resend");
+        clearInterval(resendTimer);
+        btn.disabled = false;
+        btn.textContent = t("auth.resend");
+    }
+
+    // Botga o'tish uchun oyna: brauzer bloklamasligi uchun tugma bosilgan zahoti ochiladi
+    function tgOpenWindow() {
+        try {
+            const w = window.open("", "_blank");
+            if (w) w.opener = null;
+            return w;
+        } catch (e) {
+            return null;
+        }
+    }
+
+    function tgClosePopup() {
+        try {
+            if (tgPopup && !tgPopup.closed) tgPopup.close();
+        } catch (e) {
+            // e'tibor bermaymiz
+        }
+        tgPopup = null;
+    }
+
+    function tgGo(url) {
+        if (!url || !tgPopup) return;
+        try {
+            if (!tgPopup.closed) tgPopup.location.href = url;
+        } catch (e) {
+            // oyna bloklangan: sahifadagi "Botni ochish" tugmasi qoladi
+        }
+        tgPopup = null;
+    }
+
+    function tgCodeReady(cooldown) {
         setNotice("tg.sent", "success");
-        startResendCountdown($("tg-resend"));
+        const wait = Number.isFinite(Number(cooldown)) && cooldown !== undefined ? Number(cooldown) : 45;
+        if (wait > 0) startResendCountdown($("tg-resend"), wait);
+        else tgAllowResend();
+        const input = $("tg-code");
+        input.value = "";
+        if (!$("tg-code-block").hidden) input.focus();
+    }
+
+    function tgFinish() {
+        const phone = tg && tg.phone;
+        tgReset();
+        showPanel("telegram", true);
+        if (phone) $("tg-phone").value = phone.replace(/^\+998/, "").replace(/(\d{2})(\d{3})(\d{2})(\d{2})/, "$1 $2 $3 $4");
+        setNotice("tg.e.expired", "error");
+    }
+
+    function tgApply(data) {
+        if (!tg) return;
+        const prev = tg.state;
+        tg.state = data.state;
+        tgSave();
+        tgRender();
+
+        if (data.state === "code_sent") {
+            tgStop(); // endi foydalanuvchi kodni yozadi
+            if (prev !== "code_sent") tgCodeReady(data.wait);
+        } else if (data.state === "mismatch") {
+            tgStop();
+            setNotice("tg.e.mismatch", "error");
+        } else if (data.state === "send_failed") {
+            tgStop();
+            tgAllowResend();
+            setNotice("tg.e.send", "error");
+        } else if (data.state === "expired") {
+            tgFinish();
+        }
+    }
+
+    async function tgTick() {
+        if (!tg || tgTicking) return;
+        const sid = tg.sid;
+        tgTicking = true;
+        try {
+            const r = await tgCall({ action: "status", sid });
+            if (!tg || tg.sid !== sid) return;
+            if (r.ok) {
+                tgFails = 0;
+                tgApply(r.data);
+            } else if (r.status >= 500) {
+                tgFails += 1;
+                if (tgFails >= 8) {
+                    tgStop();
+                    setNotice("tg.e.server", "error");
+                }
+            } else {
+                tgFinish();
+            }
+        } catch (err) {
+            tgFails += 1;
+        } finally {
+            tgTicking = false;
+            tgRender();
+        }
+    }
+
+    function tgStart() {
+        tgStop();
+        tgTimer = setInterval(tgTick, TG_POLL_MS);
+        tgTick();
+    }
+
+    async function openTelegram() {
+        if (tg) {
+            // Oldingi jarayon davom etmoqda: qaytadan boshlamaymiz
+            showPanel("tgcode");
+            tgRender();
+            if (tg.state === "code_sent") tgAllowResend();
+            else tgStart();
+            return;
+        }
+        const from = currentPanel === "register" ? $("reg-phone") : $("login-phone");
+        if (from && from.value && !$("tg-phone").value) $("tg-phone").value = from.value;
+        showPanel("telegram");
     }
 
     async function handleTelegramSend(e) {
         e.preventDefault();
         if (busy) return;
-        const who = $("tg-who").value.trim();
-        if (!who) return setNotice("tg.e.who", "error");
+        const phone = readPhone($("tg-phone"));
+        if (!phone) return setNotice("tg.e.phone", "error");
 
         setNotice("");
-        setBusy("tg-send-btn", true, "auth.busy.send");
+        tgPopup = tgOpenWindow();
+        setBusy("tg-send-btn", true, "tg.busy.start");
         try {
-            if (await callTelegram({ action: "send", who })) {
-                tgWho = who;
-                showCodePanel();
+            const r = await tgCall({ action: "start", phone: phone.replace(/\D/g, "") });
+            if (!r.ok) {
+                tgClosePopup();
+                tgFailNotice(r.data);
+                return;
             }
+            tg = {
+                sid: r.data.sid,
+                url: r.data.url || "",
+                bot: r.data.bot || "",
+                phone,
+                state: r.data.state,
+                known: Boolean(r.data.known),
+                expiresAt: Date.now() + (Number(r.data.expires_in) || 600) * 1000
+            };
+            tgFails = 0;
+            tgSave();
+
+            showPanel("tgcode");
+            tgGo(tg.url); // Telegram avtomatik ochiladi; ochilmasa, sahifadagi tugma bor
+            tgRender();
+            if (tg.state === "code_sent") tgCodeReady(r.data.cooldown);
+            else tgStart();
         } catch (err) {
-            showError(err);
+            tgClosePopup();
+            setNotice("err.network", "error");
         } finally {
             setBusy("tg-send-btn", false);
         }
     }
 
     async function handleTelegramResend() {
-        if (busy) return;
+        if (busy || !tg) return;
         const btn = $("tg-resend");
         btn.disabled = true;
         busy = true;
         try {
-            if (await callTelegram({ action: "send", who: tgWho })) showCodePanel();
-            else btn.disabled = false;
+            const r = await tgCall({ action: "resend", sid: tg.sid });
+            if (r.ok) {
+                tg.state = "code_sent";
+                tgSave();
+                tgRender();
+                tgCodeReady(r.data.cooldown);
+                setNotice("tg.resent", "success");
+            } else if (r.data.reason === "expired") {
+                tgFinish();
+            } else {
+                tgFailNotice(r.data);
+                if (r.data.wait) startResendCountdown(btn, r.data.wait);
+                else btn.disabled = false;
+            }
         } catch (err) {
-            showError(err);
+            setNotice("err.network", "error");
             btn.disabled = false;
         } finally {
             busy = false;
@@ -555,23 +726,70 @@
 
     async function handleTelegramVerify(e) {
         e.preventDefault();
-        if (busy) return;
+        if (busy || !tg) return;
         const code = $("tg-code").value.replace(/\D/g, "");
         if (code.length !== 6) return setNotice("auth.e.code", "error");
 
         setNotice("");
-        setBusy("tg-verify-btn", true, "auth.busy.verify");
+        const btn = $("tg-verify-btn");
+        setBusy("tg-verify-btn", true, "tg.busy.verify");
         try {
-            const result = await callTelegram({ action: "verify", who: tgWho, code });
-            if (!result) return;
-            const { data, error } = await sb.auth.verifyOtp({ token_hash: result.token_hash, type: "magiclink" });
+            const r = await tgCall({ action: "verify", sid: tg.sid, code });
+            if (!r.ok) {
+                const left = Number(r.data.left);
+                if (r.data.reason === "code" && left > 0) {
+                    setNotice("tg.e.codeleft", "error", { n: left });
+                } else if (r.data.reason === "code" || r.data.reason === "expired") {
+                    // Urinishlar tugagan yoki kod eskirgan: yangi kod so'rash kerak
+                    setNotice("err.code", "error");
+                    tgAllowResend();
+                } else {
+                    tgFailNotice(r.data);
+                }
+                $("tg-code").value = "";
+                return;
+            }
+
+            // Kod to'g'ri: ma'lumotlar Telegramdan olinadi va kabinet ochiladi
+            btn.textContent = t("tg.busy.collect");
+            setNotice("tg.busy.collect", "info");
+            const { data, error } = await sb.auth.verifyOtp({ token_hash: r.data.token_hash, type: "magiclink" });
             if (error) throw error;
+            btn.textContent = t("tg.busy.enter");
+            setNotice("tg.busy.enter", "info");
+
             clearInterval(resendTimer);
+            tgReset();
+            setNotice("");
             applySession(data && data.session);
         } catch (err) {
             showError(err);
         } finally {
             setBusy("tg-verify-btn", false);
+        }
+    }
+
+    // Sahifa yangilansa yoki Telegram ilovasidan qaytilsa, jarayon davom etadi
+    function tgRestore() {
+        let saved = null;
+        try {
+            saved = JSON.parse(sessionStorage.getItem(TG_STORE) || "null");
+        } catch (e) {
+            saved = null;
+        }
+        if (!saved || !saved.sid || !(saved.expiresAt > Date.now())) {
+            tgReset();
+            return;
+        }
+        tg = saved;
+        tgFails = 0;
+        showPanel("tgcode");
+        tgRender();
+        if (tg.state === "code_sent") {
+            tgAllowResend();
+            tgTick();
+        } else {
+            tgStart();
         }
     }
 
@@ -703,7 +921,7 @@
 
     // ---------- Hodisalarni ulash ----------
     function wireEvents() {
-        ["login-phone", "reg-phone", "forgot-phone"].forEach((id) => {
+        ["login-phone", "reg-phone", "forgot-phone", "tg-phone"].forEach((id) => {
             $(id).addEventListener("input", () => formatPhoneInput($(id)));
         });
         ["verify-code", "reset-code", "tg-code"].forEach((id) => {
@@ -727,7 +945,7 @@
             paintPanelTexts(currentPanel);
             paintNotice();
             syncToggles();
-            paintBotLink();
+            tgRender();
         });
 
         $("tab-login").addEventListener("click", () => showPanel("login"));
@@ -760,7 +978,12 @@
         $("tg-back").addEventListener("click", () => showPanel("login"));
         $("tgcode-back").addEventListener("click", () => {
             clearInterval(resendTimer);
+            tgReset();
             showPanel("telegram");
+        });
+        // Telegram ilovasidan saytga qaytganda holat darhol yangilanadi
+        document.addEventListener("visibilitychange", () => {
+            if (!document.hidden && tgTimer) tgTick();
         });
     }
 
@@ -784,7 +1007,10 @@
 
         const { data } = await sb.auth.getSession();
         if (data && data.session) applySession(data.session);
-        else emit("auth:logout");
+        else {
+            emit("auth:logout");
+            tgRestore();
+        }
         readUrlError();
     }
 

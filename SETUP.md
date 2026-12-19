@@ -28,7 +28,7 @@ Sayt endi 3 ta tashqi xizmat bilan ishlaydi. Hammasi bepul boshlanadi (SMS bunda
 |---|---|
 | Foydalanuvchilar, parollar, Google, SMS kod tekshiruvi | **Supabase** |
 | SMS yuborish (o'zbek raqamlariga) | **Eskiz** (eskiz.uz) |
-| Natijani Telegram botga yuborish | oldingi bot + **Netlify** |
+| Natijani Telegram botga yuborish, Telegram orqali kirish | bot + **Vercel** (yoki Netlify / Render), qarang: TELEGRAM.md |
 
 Parollar sizning kodingizda emas, Supabase serverida xavfsiz (hash qilingan) holda turadi.
 

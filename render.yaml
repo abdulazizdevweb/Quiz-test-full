@@ -1,0 +1,26 @@
+# Render Blueprint: GitHub'dagi shu repo'dan avtomatik server yaratadi.
+# Render -> New -> Blueprint -> repo'ni tanlang. Maxfiy qiymatlarni Render panelida o'zingiz kiritasiz.
+services:
+  - type: web
+    name: quiz-api
+    runtime: node
+    plan: free
+    buildCommand: "echo no build"
+    startCommand: node server/render-server.js
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: NODE_VERSION
+        value: 20
+      - key: TELEGRAM_BOT_TOKEN
+        sync: false
+      - key: TELEGRAM_WEBHOOK_SECRET
+        sync: false
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false
+      - key: ALLOWED_ORIGIN
+        sync: false
+      - key: AUTH_PEPPER
+        generateValue: true

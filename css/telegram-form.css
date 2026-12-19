@@ -1,9 +1,9 @@
-/* Telegram orqali kirish oynasi: bir xil masofalar (--s2 = 16px) va aniq tuzilma.
-   Asosiy uslub css/main.css da, bu fayl faqat shu oyna uchun. */
+/* Telegram orqali kirish: telefon oynasi va botda tasdiqlash qadamlari.
+   Asosiy uslub css/main.css da, bu fayl faqat shu oynalar uchun. */
 
 .tg-form { gap: var(--s3); }               /* katta bloklar orasi */
 
-/* ---------- Botga o'tish kartasi ---------- */
+/* ---------- Kirish kartasi ---------- */
 .tg-bot {
     display: grid;
     grid-template-columns: auto 1fr;
@@ -19,7 +19,7 @@
 .tg-bot-text strong { font-size: 1rem; line-height: 1.3; }
 .tg-bot-text span { font-size: 0.875rem; line-height: 1.4; color: var(--muted); }
 
-.tg-bot-btn,
+/* ---------- Botga o'tish tugmasi ---------- */
 .tg-open-bot {
     min-height: var(--tap-min);
     padding: 0 var(--s2);
@@ -29,82 +29,105 @@
     background: #1c86bd;
     border: 0;
 }
-.tg-bot-btn { grid-column: 1 / -1; }
-.tg-bot-btn:hover,
 .tg-open-bot:hover { background: #166f9e; }
-.tg-bot-btn[hidden],
 .tg-open-bot[hidden] { display: none; }
-.tg-bot-btn svg,
 .tg-open-bot svg { flex: none; }
+.tg-open-bot:not(.is-primary) {          /* kod kelgandan keyin: ikkinchi darajali */
+    color: var(--ink);
+    background: transparent;
+    border: 1px solid var(--line);
+}
+.tg-open-bot:not(.is-primary) svg path { fill: currentColor; }
+.tg-open-bot:not(.is-primary):hover { background: var(--accent-soft); }
 
-/* ---------- Usul tanlash ---------- */
-.tg-options { display: grid; gap: var(--s2); }   /* hamma elementlar orasi bir xil */
-.tg-choose { display: grid; gap: 2px; margin: 0; }
-.tg-choose strong { font-size: 1.0625rem; line-height: 1.3; }
-.tg-choose span { font-size: 0.875rem; line-height: 1.4; color: var(--muted); }
-
-.tg-opt {
+/* ---------- Qadamlar: nima kutilayotgani doim ko'rinib turadi ---------- */
+.tg-progress {
     display: grid;
-    gap: var(--s1);
-    min-width: 0;
+    gap: var(--s2);
+    margin: 0;
     padding: var(--s2);
+    list-style: none;
     background: var(--surface);
     border: 1px solid var(--line);
     border-radius: var(--radius);
-    transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
-.tg-opt:focus-within,
-.tg-opt.is-active { border-color: var(--accent); }
-.tg-opt:focus-within { box-shadow: 0 0 0 3px var(--accent-soft); }
-.tg-opt .field,
-.tg-opt .hint,
-.tg-opt .tg-err { margin: 0; }
-.tg-opt .input:focus-visible { box-shadow: none; }
-
-.tg-err { font-size: 0.875rem; line-height: 1.4; color: var(--bad); }
-.tg-err[hidden] { display: none; }
-.tg-opt .input[aria-invalid="true"] { border-color: var(--bad); }
-
-.tg-or {
-    display: flex;
-    align-items: center;
-    gap: var(--s2);
-    margin: 0;
-    font-size: 0.8125rem;
-    line-height: 1;
-    color: var(--muted);
-}
-.tg-or::before,
-.tg-or::after { content: ""; flex: 1; height: 1px; background: var(--line); }
-
-/* ---------- Kod oynasi: telefon bilan kirishda ko'rsatma ---------- */
-.tg-steps {
+.tg-progress[hidden] { display: none; }
+.tg-progress li {
     display: grid;
+    grid-template-columns: 24px 1fr;
+    align-items: start;
     gap: var(--s2);
+    color: var(--muted);
+    transition: color 0.2s ease;
+}
+.tg-step-text { display: grid; gap: 2px; min-width: 0; line-height: 1.4; }
+.tg-step-text strong { font-weight: 600; font-size: 0.9375rem; }
+.tg-st { min-height: 1.1em; font-size: 0.8125rem; }
+
+.tg-dot {
+    position: relative;
+    box-sizing: border-box;
+    width: 24px;
+    height: 24px;
+    border: 2px solid var(--line);
+    border-radius: 50%;
+    background: transparent;
+    transition: background-color 0.2s ease, border-color 0.2s ease;
+}
+
+/* Faol qadam: aylanuvchi belgi */
+.tg-progress li.is-active { color: var(--ink); }
+.tg-progress li.is-active .tg-dot {
+    border-color: var(--accent-soft);
+    border-top-color: var(--accent);
+    animation: tg-spin 0.9s linear infinite;
+}
+/* Tayyor qadam: yashil belgi */
+.tg-progress li.is-done { color: var(--ink); }
+.tg-progress li.is-done .tg-dot { background: var(--good); border-color: var(--good); }
+.tg-progress li.is-done .tg-dot::after {
+    content: "";
+    position: absolute;
+    left: 6px;
+    top: 2px;
+    width: 6px;
+    height: 11px;
+    border: solid var(--accent-ink);
+    border-width: 0 2px 2px 0;
+    transform: rotate(45deg);
+}
+/* Xato */
+.tg-progress li.is-error { color: var(--bad); }
+.tg-progress li.is-error .tg-dot { background: var(--bad); border-color: var(--bad); }
+.tg-progress li.is-error .tg-dot::before,
+.tg-progress li.is-error .tg-dot::after {
+    content: "";
+    position: absolute;
+    left: 9px;
+    top: 4px;
+    width: 2px;
+    height: 12px;
+    background: var(--accent-ink);
+    transform: rotate(45deg);
+}
+.tg-progress li.is-error .tg-dot::after { transform: rotate(-45deg); }
+
+@keyframes tg-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+    .tg-progress li.is-active .tg-dot { animation: none; border-color: var(--accent); }
+}
+
+/* ---------- Qolgan bloklar ---------- */
+.tg-known {
+    margin: 0;
     padding: var(--s2);
+    line-height: 1.5;
     background: var(--accent-soft);
     border: 1px solid var(--accent);
     border-radius: var(--radius);
 }
-.tg-steps[hidden] { display: none; }
-.tg-steps-title { margin: 0; font-weight: 700; }
-.tg-steps ol { display: grid; gap: var(--s1); margin: 0; padding: 0; list-style: none; counter-reset: tgstep; }
-.tg-steps li { display: flex; align-items: flex-start; gap: var(--s1); counter-increment: tgstep; line-height: 1.4; }
-.tg-steps li::before {
-    content: counter(tgstep);
-    flex: none;
-    display: grid;
-    place-items: center;
-    width: 24px;
-    height: 24px;
-    font-size: 0.8125rem;
-    font-weight: 700;
-    color: var(--accent-ink);
-    background: var(--accent);
-    border-radius: 50%;
-}
-
-@media (min-width: 520px) {
-    .tg-bot { grid-template-columns: auto 1fr auto; }
-    .tg-bot-btn { grid-column: auto; }
-}
+.tg-known[hidden] { display: none; }
+.tg-hint { margin: 0; }
+.tg-hint[hidden] { display: none; }
+.tg-code-block { display: grid; gap: var(--s2); }
+.tg-code-block[hidden] { display: none; }

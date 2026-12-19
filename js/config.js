@@ -12,5 +12,8 @@
 // ============================================================
 window.APP_CONFIG = {
     SUPABASE_URL: "https://bwcmxsjxnuaxnmymzxcs.supabase.co",
-    SUPABASE_ANON_KEY: "sb_publishable_RfcOex9MkH1OY1k83oVIUA_K7nGqxAJ"
+    SUPABASE_ANON_KEY: "sb_publishable_RfcOex9MkH1OY1k83oVIUA_K7nGqxAJ",
+    // Server (API) manzili. Sayt va API bir joyda (Vercel yoki Netlify) bo'lsa, BO'SH qoldiring.
+    // API Render'da turgan bo'lsa, shu yerga uning manzilini yozing: "https://quiz-api.onrender.com"
+    API_BASE: ""
 };

@@ -1,0 +1,11 @@
+{
+  "name": "quiz-dev",
+  "version": "1.0.0",
+  "private": true,
+  "description": "quiz.dev: sayt (statik) + server funksiyalari. Vercel/Netlify funksiya sifatida, Render'da esa server sifatida ishlaydi.",
+  "scripts": {
+    "start": "node server/render-server.js",
+    "test": "node tools/test-telegram-auth.js"
+  },
+  "engines": { "node": ">=20" }
+}
