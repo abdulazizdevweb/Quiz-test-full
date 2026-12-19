@@ -1,0 +1,110 @@
+/* Telegram orqali kirish oynasi: bir xil masofalar (--s2 = 16px) va aniq tuzilma.
+   Asosiy uslub css/main.css da, bu fayl faqat shu oyna uchun. */
+
+.tg-form { gap: var(--s3); }               /* katta bloklar orasi */
+
+/* ---------- Botga o'tish kartasi ---------- */
+.tg-bot {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    align-items: center;
+    gap: var(--s2);
+    padding: var(--s2);
+    background: var(--accent-soft);
+    border: 1px solid var(--accent);
+    border-radius: var(--radius);
+}
+.tg-bot-icon { display: block; width: 40px; height: 40px; }
+.tg-bot-text { display: grid; gap: 2px; min-width: 0; }
+.tg-bot-text strong { font-size: 1rem; line-height: 1.3; }
+.tg-bot-text span { font-size: 0.875rem; line-height: 1.4; color: var(--muted); }
+
+.tg-bot-btn,
+.tg-open-bot {
+    min-height: var(--tap-min);
+    padding: 0 var(--s2);
+    color: #fff;
+    font-weight: 600;
+    text-decoration: none;
+    background: #1c86bd;
+    border: 0;
+}
+.tg-bot-btn { grid-column: 1 / -1; }
+.tg-bot-btn:hover,
+.tg-open-bot:hover { background: #166f9e; }
+.tg-bot-btn[hidden],
+.tg-open-bot[hidden] { display: none; }
+.tg-bot-btn svg,
+.tg-open-bot svg { flex: none; }
+
+/* ---------- Usul tanlash ---------- */
+.tg-options { display: grid; gap: var(--s2); }   /* hamma elementlar orasi bir xil */
+.tg-choose { display: grid; gap: 2px; margin: 0; }
+.tg-choose strong { font-size: 1.0625rem; line-height: 1.3; }
+.tg-choose span { font-size: 0.875rem; line-height: 1.4; color: var(--muted); }
+
+.tg-opt {
+    display: grid;
+    gap: var(--s1);
+    min-width: 0;
+    padding: var(--s2);
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.tg-opt:focus-within,
+.tg-opt.is-active { border-color: var(--accent); }
+.tg-opt:focus-within { box-shadow: 0 0 0 3px var(--accent-soft); }
+.tg-opt .field,
+.tg-opt .hint,
+.tg-opt .tg-err { margin: 0; }
+.tg-opt .input:focus-visible { box-shadow: none; }
+
+.tg-err { font-size: 0.875rem; line-height: 1.4; color: var(--bad); }
+.tg-err[hidden] { display: none; }
+.tg-opt .input[aria-invalid="true"] { border-color: var(--bad); }
+
+.tg-or {
+    display: flex;
+    align-items: center;
+    gap: var(--s2);
+    margin: 0;
+    font-size: 0.8125rem;
+    line-height: 1;
+    color: var(--muted);
+}
+.tg-or::before,
+.tg-or::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+
+/* ---------- Kod oynasi: telefon bilan kirishda ko'rsatma ---------- */
+.tg-steps {
+    display: grid;
+    gap: var(--s2);
+    padding: var(--s2);
+    background: var(--accent-soft);
+    border: 1px solid var(--accent);
+    border-radius: var(--radius);
+}
+.tg-steps[hidden] { display: none; }
+.tg-steps-title { margin: 0; font-weight: 700; }
+.tg-steps ol { display: grid; gap: var(--s1); margin: 0; padding: 0; list-style: none; counter-reset: tgstep; }
+.tg-steps li { display: flex; align-items: flex-start; gap: var(--s1); counter-increment: tgstep; line-height: 1.4; }
+.tg-steps li::before {
+    content: counter(tgstep);
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 24px;
+    height: 24px;
+    font-size: 0.8125rem;
+    font-weight: 700;
+    color: var(--accent-ink);
+    background: var(--accent);
+    border-radius: 50%;
+}
+
+@media (min-width: 520px) {
+    .tg-bot { grid-template-columns: auto 1fr auto; }
+    .tg-bot-btn { grid-column: auto; }
+}

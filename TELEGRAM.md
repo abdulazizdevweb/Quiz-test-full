@@ -41,13 +41,13 @@ Sayt -> **Telegram orqali kirish** -> botni oching -> **Start** -> username yoki
 Telegramga kelgan kodni saytga yozing.
 
 ### Telefon raqam bilan
-1. Sayt -> **Telegram orqali kirish** -> maydonga raqamni `+998901234567` ko'rinishida yozing.
+1. Sayt -> **Telegram orqali kirish** -> **Telefon raqam** maydoniga raqamni yozing (`+998` tayyor turadi, faqat `90 123 45 67`).
 2. Botni oching -> **Start** -> pastdagi **Telefon raqamni ulashish** tugmasini bosing.
 3. Bot raqamni saytda yozilgan raqam bilan solishtiradi. Mos kelsa, botga 6 xonali kod keladi.
 4. Kodni saytga yozing: hisob bo'lsa kirasiz, bo'lmasa yangi hisob ochiladi.
 
 Raqam mos kelmasa, bot kod bermaydi. Boshqa odamning kontaktini yuborib bo'lmaydi.
-Raqamni `+` bilan yoki `998` bilan yozing (faqat 9 xonali raqam ID deb o'qiladi).
+Username, Chat ID va telefon uchun formada alohida maydonlar bor: bittasini to'ldirish yetarli.
 
 Eslatma: Telegram hisobi telefon yoki Google hisobidan alohida hisob bo'ladi.
 
